@@ -1,6 +1,8 @@
 """Seam 1, from raw files to the results file, in a small world where alcohol causes errors."""
 
 import json
+import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,6 +10,7 @@ from fars_files import BLOOD, Driver, write_year
 
 from forensic_shap import codes
 from forensic_shap.cli import main
+from forensic_shap.website import build_page
 
 
 def small_world(year: int, crashes: int, rng: np.random.Generator) -> list[Driver]:
@@ -38,16 +41,32 @@ def small_world(year: int, crashes: int, rng: np.random.Generator) -> list[Drive
 
 
 @pytest.fixture(scope="module")
-def results(tmp_path_factory) -> dict:
+def outputs(tmp_path_factory) -> Path:
     data, out = tmp_path_factory.mktemp("data"), tmp_path_factory.mktemp("out")
     rng = np.random.default_rng(0)
     for year in (2021, 2022, 2023, 2024):
         write_year(data, year, small_world(year, 400, rng))
     common = ["--data", str(data), "--out", str(out), "--any-count"]
-    main(["cohort", *common, "--years", "2021", "2022", "2023", "2024"])
-    main(["real-drivers", *common])
-    main(["known-answer", *common, "--datasets", "2", "--people", "1500"])
-    return json.loads((out / "results.json").read_text("utf-8"))
+    years = ["--years", "2021", "2022", "2023", "2024"]
+    main(["all", *common, *years, "--datasets", "2", "--people", "1500"])
+    return out
+
+
+@pytest.fixture(scope="module")
+def results(outputs) -> dict:
+    return json.loads((outputs / "results.json").read_text("utf-8"))
+
+
+def test_the_website_holds_every_result_and_needs_no_internet(outputs, results):
+    page = (outputs / "website.html").read_text("utf-8")
+    inside = re.search(r'<script type="application/json" id="results">(.*?)</script>', page, re.S)
+    assert inside and json.loads(inside.group(1)) == results
+    assert not re.search(r"https?://|@import|<link|\ssrc=", page)
+
+
+def test_the_website_never_says_a_drug_caused_a_crash():
+    page = build_page({}).lower()
+    assert not re.search(r"caused? the crash|caused? crashes|at fault|guilty|culpable", page)
 
 
 def test_the_model_learns_the_rule_and_is_measured_on_years_it_never_saw(results):

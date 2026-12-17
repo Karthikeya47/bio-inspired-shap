@@ -13,6 +13,7 @@ import pandas as pd
 from forensic_shap import codes, known_answer, real_drivers
 from forensic_shap.cohort import EXPECTED_DRIVERS, build_cohort
 from forensic_shap.model import ErrorModel, crash_ids, encode, measure, train
+from forensic_shap.website import build_page
 
 TRAIN_UNTIL, TEST_YEAR, EXTRA_YEAR = 2022, 2023, 2024
 
@@ -24,6 +25,8 @@ def main(argv: list[str] | None = None) -> None:
         "cohort": (cohort_step, "build the cohort, one row per deceased driver"),
         "real-drivers": (real_drivers_step, "train the model and explain real drivers"),
         "known-answer": (known_answer_step, "score the methods on synthetic drivers"),
+        "website": (website_step, "build the offline page from the results"),
+        "all": (every_step, "run every step in order"),
     }
     for name, (_, text) in steps.items():
         command = commands.add_parser(name, help=text)
@@ -95,6 +98,18 @@ def real_drivers_step(args: argparse.Namespace) -> None:
             "years": years,
         }
     save_section(args.out, "real_drivers", sections)
+
+
+def website_step(args: argparse.Namespace) -> None:
+    results = json.loads((args.out / "results.json").read_text("utf-8"))
+    page = args.out / "website.html"
+    page.write_text(build_page(results), "utf-8")
+    print(f"Website: {page}")
+
+
+def every_step(args: argparse.Namespace) -> None:
+    for step in (cohort_step, known_answer_step, real_drivers_step, website_step):
+        step(args)
 
 
 def fit(training: pd.DataFrame, label: str) -> ErrorModel:

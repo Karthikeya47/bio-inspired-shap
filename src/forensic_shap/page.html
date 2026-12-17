@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bio-inspired SHAP for forensic toxicology</title>
+<style>
+:root {
+  --paper: #f3f6f8; --card: #ffffff; --ink: #13212c; --muted: #4c5c69; --line: #d3dce3; --deep: #0d2f3b;
+  --std: #2a78d6; --ours: #c25e00; --s1: #9cc5cf; --s2: #4b8fa0; --s3: #17596b;
+  --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --body: "Segoe UI", system-ui, Roboto, Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { font-size: clamp(14px, min(0.62vw + 8px, 2.15vh), 24px); scroll-padding-top: 3.2rem; }
+body { background: var(--paper); color: var(--ink); font: 1rem/1.5 var(--body); padding-top: 3.2rem; }
+h1, h2, h3, .num { font-family: var(--display); line-height: 1.12; font-weight: 600; text-wrap: balance; }
+h1 { font-size: clamp(2.1rem, 3.9vw, 4.2rem); }
+h2 { font-size: clamp(1.7rem, 2.5vw, 2.9rem); }
+h3 { font-size: 1.3rem; }
+p { max-width: 66ch; text-wrap: pretty; }
+.muted { color: var(--muted); }
+.small { font-size: .86rem; }
+
+nav { position: fixed; inset: 0 0 auto; height: 3.2rem; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: .2rem; padding: 0 clamp(1rem, 4vw, 4rem); font-family: var(--display); overflow-x: auto; }
+nav a { color: var(--muted); text-decoration: none; padding: .35rem .7rem; border-radius: 6px; white-space: nowrap; }
+nav a[aria-current] { background: var(--deep); color: #fff; }
+nav span { margin-left: auto; white-space: nowrap; }
+section { min-height: calc(100vh - 3.2rem); padding: 1.5rem clamp(1rem, 4vw, 4rem); display: flex; flex-direction: column;
+  justify-content: center; gap: 1rem; border-bottom: 1px solid var(--line); }
+section > * { width: 100%; max-width: 92rem; margin-inline: auto; }
+section > p { max-width: 92rem; }
+:focus-visible { outline: 3px solid var(--std); outline-offset: 2px; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.2rem 1.4rem; min-width: 0; }
+.cols { display: grid; gap: 1.3rem; }
+.two { grid-template-columns: 1fr 1fr; }
+.three { grid-template-columns: repeat(3, 1fr); }
+.wide-left { grid-template-columns: 1.7fr 1fr; }
+.wide-right { grid-template-columns: 1fr 1.5fr; align-items: center; gap: 3rem; }
+.stack { display: flex; flex-direction: column; gap: .85rem; }
+
+/* Specimen label: how a toxicology lab would hand us this driver */
+#question { background: var(--deep); color: #eef5f7; }
+#question .lede { font-size: 1.15rem; }
+#question .intro .muted { color: #b5cad1; }
+.specimen { background: #fff; color: var(--ink); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.specimen header { background: var(--s3); color: #fff; font-family: var(--display); padding: .5rem 1.2rem; display: flex; justify-content: space-between; }
+.specimen dl { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.specimen dl div { padding: .45rem 1.2rem; border-right: 1px solid var(--line); }
+.specimen dl div:last-child { border: 0; }
+.specimen dt { font-size: .78rem; color: var(--muted); }
+.specimen dd { margin: 0; font-weight: 600; }
+.specimen .body { padding: .9rem 1.2rem; gap: .6rem; }
+
+/* Charts are laid out in percent, so they scale with the page and their text does not shrink */
+.legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; font-size: .9rem; }
+.legend i { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .45rem; vertical-align: -.05rem; }
+.std { background: var(--std); } .ours { background: var(--ours); }
+.s1 { background: var(--s1); } .s2 { background: var(--s2); } .s3 { background: var(--s3); }
+.row { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; gap: .9rem; }
+.row > span:first-child { text-align: right; line-height: 1.25; }
+.row small { display: block; color: var(--muted); }
+.plot { position: relative; min-height: 2.5rem; }
+.plot.thin { min-height: 1.7rem; }
+.plot > b { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.plot > b.zero { background: #8496a3; }
+.axis { position: relative; height: 1.5rem; font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.axis span { position: absolute; transform: translateX(-50%); }
+.bar { position: absolute; height: .6rem; }
+.ci { position: absolute; height: 2px; }
+.pt { position: absolute; width: .78rem; height: .78rem; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); transform: translate(-50%, -50%); }
+.hit { position: absolute; left: 0; right: 0; height: 50%; }
+.seg { display: flex; gap: 2px; height: 1.05rem; }
+.seg span { border-radius: 3px; }
+
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 600; font-size: .88rem; color: var(--muted); }
+th, td { padding: .34rem .9rem .42rem 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+details summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+.tick { font-weight: 600; white-space: nowrap; }
+.num { font-size: clamp(1.8rem, 2.5vw, 2.9rem); display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: .8rem 1.6rem; align-items: center; }
+select, button { font: inherit; padding: .35rem .8rem; border-radius: 7px; border: 1px solid #8496a3; background: #fff; color: var(--ink); cursor: pointer; }
+button:hover, select:hover { border-color: var(--ink); }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; padding: .45rem .7rem; border-radius: 6px; font-size: .86rem; max-width: 26rem; z-index: 9; white-space: pre-line; }
+
+.example { display: grid; gap: .45rem; }
+.example div { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .8rem; font-size: .93rem; }
+.example em { font-style: normal; text-align: center; color: var(--muted); font-size: .9rem; }
+.funnel > div { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; align-items: center; }
+.funnel .fill { height: 1.1rem; border-radius: 0 4px 4px 0; background: var(--s2); margin-bottom: .2rem; }
+ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
+
+@media (max-width: 900px) {
+  .two, .three, .wide-left, .wide-right { grid-template-columns: minmax(0, 1fr); }
+  .specimen dl { grid-template-columns: 1fr 1fr; }
+  .scroll { overflow-x: auto; }
+  nav span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar, .pt, .ci { transition: left .35s, width .35s; }
+}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"></nav>
+<main></main>
+<div id="tip" role="status" hidden></div>
+<script type="application/json" id="results">__RESULTS__</script>
+<script>
+"use strict";
+const R = JSON.parse(document.getElementById("results").textContent);
+const FEATURES = ["age", "sex", "hour", "vehicle_type", "alcohol", "cannabis", "stimulants", "opioids", "sedatives"];
+const SUBSTANCES = FEATURES.slice(4);
+const NAME = { age: "Age", sex: "Sex", hour: "Time of day", vehicle_type: "Vehicle type", alcohol: "Alcohol", cannabis: "Cannabis", stimulants: "Stimulants", opioids: "Opioids", sedatives: "Sedatives" };
+const VEHICLE = { motorcycle: "Motorcycle", off_road_other: "Off-road or other", car: "Car", suv: "SUV", pickup_van: "Pickup or van", heavy: "Heavy vehicle" };
+const LEGEND = `<div class="legend"><span><i class="std"></i>Standard SHAP</span><span><i class="ours"></i>Bio-inspired SHAP</span></div>`;
+
+const $ = s => document.querySelector(s);
+const int = n => n.toLocaleString("en-US");
+const dec = (x, d = 2) => (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toFixed(d);
+const pct = (x, d = 0) => (100 * x).toFixed(d) + "%";
+const range = (s, d = 2) => `${dec(s.estimate, d)} (${dec(s.low, d)} to ${dec(s.high, d)})`;
+const list = words => words.length < 2 ? words.join("") : words.slice(0, -1).join(", ") + " and " + words.at(-1);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const lower = s => s[0].toLowerCase() + s.slice(1);
+
+/* ---------- charts ---------- */
+function scale(values) {
+  let lo = Math.min(0, ...values), hi = Math.max(0, ...values);
+  const raw = (hi - lo || 1) / 5, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw * 0.999);
+  lo = Math.floor(lo / step + 1e-9) * step;
+  hi = Math.ceil(hi / step - 1e-9) * step;
+  const ticks = [];
+  for (let t = lo; t <= hi + step / 2; t += step) ticks.push(t);
+  return { at: v => 100 * (v - lo) / (hi - lo), ticks, digits: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
+}
+const grid = s => s.ticks.map(t => `<b class="${Math.abs(t) < 1e-9 ? "zero" : ""}" style="left:${s.at(t)}%"></b>`).join("");
+const tickLabels = s => `<div class="axis">${s.ticks.map(t => `<span style="left:${s.at(t)}%">${dec(t, s.digits)}</span>`).join("")}</div>`;
+const axis = s => `<div class="row"><span></span>${tickLabels(s)}</div>`;
+
+function interval(s, v, cls, top, tip) {
+  return `<i class="ci ${cls}" style="left:${s.at(v.low)}%;width:${s.at(v.high) - s.at(v.low)}%;top:calc(${top}% - 1px)"></i>
+    <i class="pt ${cls}" style="left:${s.at(v.estimate)}%;top:${top}%"></i>
+    <i class="hit" style="top:${top - 25}%" data-tip="${esc(tip)}"></i>`;
+}
+function intervalPair(s, title, std, ours, digits = 2) {
+  return grid(s) + interval(s, std, "std", 30, `${title}\nStandard SHAP: ${range(std, digits)}`)
+    + interval(s, ours, "ours", 70, `${title}\nBio-inspired SHAP: ${range(ours, digits)}`);
+}
+function driverBars(d, names) {
+  const ids = names.map(n => FEATURES.indexOf(n));
+  const s = scale(ids.flatMap(i => [d.classical[i], d.bio_inspired[i]]));
+  const bar = (v, cls, top, tip) => `<i class="bar ${cls}" data-tip="${esc(tip)}" style="top:${top};left:${s.at(Math.min(0, v))}%;width:${Math.max(.25, Math.abs(s.at(v) - s.at(0)))}%;border-radius:${v < 0 ? "4px 0 0 4px" : "0 4px 4px 0"}"></i>`;
+  return ids.map(i => {
+    const name = NAME[FEATURES[i]];
+    return `<div class="row"><span>${name}</span><div class="plot thin">${grid(s)}
+      ${bar(d.classical[i], "std", "calc(50% - .6rem - 1px)", `${name}, standard SHAP: ${dec(d.classical[i])}`)}
+      ${bar(d.bio_inspired[i], "ours", "calc(50% + 1px)", `${name}, bio-inspired SHAP: ${dec(d.bio_inspired[i])}`)}</div></div>`;
+  }).join("") + axis(s);
+}
+function specimen(d, names) {
+  const found = d.found.length ? list(d.found.map(f => f === "alcohol" ? `alcohol (${dec(d.alcohol, 3)} g/dL)` : f)) : "none of the five groups";
+  return `<div class="specimen"><header><span>Blood results</span><span>Real driver, 2023</span></header>
+    <dl><div><dt>Age</dt><dd>${d.age}</dd></div><div><dt>Sex</dt><dd>${d.sex}</dd></div><div><dt>Time</dt><dd>${d.time}</dd></div><div><dt>Vehicle</dt><dd>${VEHICLE[d.vehicle]}</dd></div></dl>
+    <div class="body stack"><p><strong>Found in blood:</strong> ${found}</p>${LEGEND}<div>${driverBars(d, names)}</div>
+    <p class="small muted">Right of zero raised the predicted chance of a driving error. Left of zero lowered it.</p></div></div>`;
+}
+
+/* ---------- sections ---------- */
+const main = R.real_drivers?.driving_error, y23 = main?.years["2023"];
+const coverage = `${int(R.cohort.with_known_drug_result)} of ${int(R.cohort.deceased_drivers)} deceased drivers (${pct(R.cohort.with_known_drug_result / R.cohort.deceased_drivers)}) had a known drug result`;
+const basis = `<p class="small muted">Only ${coverage}. Ranges are 95% confidence intervals, resampling whole crashes.</p>`;
+const sections = [];
+const add = (id, name, html) => sections.push({ id, name, html });
+
+const hero = R.examples?.find(e => e.title === "Alcohol and stimulants") ?? R.examples?.[0];
+add("question", "Question", `<div class="cols wide-right">
+  <div class="stack intro"><h1>How much did each drug contribute?</h1>
+  <p class="lede">A blood test says which substances a driver had taken. It does not say how much each one mattered. We train a model to predict whether a driver who died in a crash had made a recorded driving error, then ask which substances moved its prediction.</p>
+  <p class="muted">SHAP is the standard way to split a prediction into contributions. We changed it in three ways borrowed from biology, and tested where that helps and where it does not.</p></div>
+  ${hero ? specimen(hero, SUBSTANCES) : ""}</div>`);
+
+const funnel = [
+  ["deceased_drivers", "drivers died in US crashes, 2018 to 2024"],
+  ["with_known_drug_result", "had a drug test with a known result"],
+  ["drivers", "died at the scene and had both drug and alcohol results from blood"],
+];
+add("data", "Data", `<h2>${int(R.cohort.drivers)} real drivers from seven years of US crash records</h2>
+  <div class="cols wide-left"><div class="card stack funnel">
+    ${funnel.map(([k, text]) => `<div><span class="num">${int(R.cohort[k])}</span><div><div class="fill" style="width:${100 * R.cohort[k] / R.cohort.deceased_drivers}%"></div>${text}</div></div>`).join("")}
+    <p class="muted">Why only drivers who died at the scene? Hospital patients are often given opioids and sedatives after the crash, so their blood could show the treatment instead of what they took.</p></div>
+  <div class="card stack"><h3>The model</h3>
+    ${main ? `<p>It learned from ${int(main.training_drivers)} drivers from 2018 to 2022. We tested it on ${int(R.cohort.by_year["2023"])} drivers from 2023 it had never seen.</p>
+    <div><span class="num">${Math.round(100 * y23.accuracy.auc.estimate)} times in 100</span>it ranks a driver who made an error above one who did not. Guessing gives 50.</div>
+    <p class="muted small">AUC ${range(y23.accuracy.auc, 3)} in 2023 and ${range(main.years["2024"].accuracy.auc, 3)} in 2024. That is modest, because most of what decides a crash is not in a blood test.</p>` : ""}
+    <p>It sees age, sex, time of day, vehicle type and five substance groups. Police suspicion of drink or drugs is kept out, because it would give the answer away.</p></div></div>
+  <p class="small muted">Only ${coverage}. Source: NHTSA Fatality Analysis Reporting System. The 2024 file is preliminary.</p>`);
+
+const stage = y23?.by_stage;
+const stageRows = stage ? SUBSTANCES.map(n => {
+  const total = stage[n].reduce((a, b) => a + b, 0);
+  const tip = `${NAME[n]}\n${stage[n].map((v, i) => `${["Early", "Middle", "Late"][i]} trees: ${pct(v / total)}`).join("\n")}`;
+  return `<div class="row"><span class="small">${NAME[n]}</span><div class="seg" data-tip="${esc(tip)}">${stage[n].map((v, i) => `<span class="s${i + 1}" style="width:${100 * v / total}%"></span>`).join("")}</div></div>`;
+}).join("") : "";
+add("changes", "Three changes", `<h2>Three ideas from biology, three changes to SHAP</h2><div class="cols three">
+  <div class="card stack"><h3>Credit what came first</h3>
+    <p><strong>In the brain:</strong> dopamine gives credit to the earliest reliable cue, not to whatever happened to come along with it.</p>
+    <div class="example"><div>Age, sex, time of day, vehicle type</div><em>get their credit before</em><div>Alcohol, cannabis, stimulants, opioids, sedatives</div></div>
+    <p><strong>In SHAP:</strong> a person's age comes before what they take, so it is always considered first. Standard SHAP treats every order as equally likely.</p></div>
+  <div class="card stack"><h3>Work in parts, then add up</h3>
+    <p><strong>In a neuron:</strong> each branch does its own sum, and the cell body adds the branches together.</p>
+    <div class="stack" style="gap:.4rem">${stageRows}</div>
+    <div class="legend"><span><i class="s1"></i>Early trees</span><span><i class="s2"></i>Middle</span><span><i class="s3"></i>Late</span></div>
+    <p><strong>In SHAP:</strong> our model is ${main ? int(main.trees) : "hundreds of"} small trees. We explain the early, middle and late ones separately, then add. The chart shows where each substance got its credit.</p></div>
+  <div class="card stack"><h3>Compare with real neighbours</h3>
+    <p><strong>In nature:</strong> a species' role only makes sense inside a community that really exists.</p>
+    <div class="example"><div><strong>Standard SHAP</strong> swaps in values from any driver, so it can build a person who never existed.</div><div><strong>Ours</strong> borrows only from real drivers who resemble this one.</div></div>
+    <p><strong>In SHAP:</strong> to see what a drug contributed, we must imagine the driver without it. We look to similar real drivers instead of inventing one.</p></div></div>`);
+
+const WINNER = { tie: "Tie", classical: "Standard SHAP", bio_inspired: "Bio-inspired" };
+const predicted = text => /^Classical wins/.test(text) ? "classical" : /^Bio-inspired wins/.test(text) ? "bio_inspired" : "tie";
+const known = R.known_answer;
+if (known) {
+  const wins = w => known.filter(s => s.winner === w).length, held = known.filter(s => predicted(s.expected) === s.winner).length;
+  const s1 = scale(known.flatMap(s => [s.error.classical.high, s.error.bio_inspired.high]));
+  const ratio = (std, ours) => std > ours ? `ours is ${dec(std / ours, 1)} times closer` : `ours is ${dec(ours / std, 1)} times further off`;
+  const closeTies = known.some(s => s.winner === "tie" && s.bio_inspired_minus_classical.low > 0);
+  add("test", "Known-answer test", `<h2>First, invented drivers where the right answer is known</h2>
+    <p>Nobody knows the true contribution of a drug in a real crash. So we wrote the rules ourselves, invented drivers who follow them, and checked which method recovers the rule. We wrote down what we expected before running anything.</p>
+    <div class="card scroll"><table><thead><tr><th style="width:37%">Situation</th><th style="width:13%">We expected</th><th>Average error, smaller is better</th><th style="width:17%">What happened</th><th style="width:10%">As expected?</th></tr></thead><tbody>
+    ${known.map(s => `<tr><td><strong>${s.title}</strong><br><span class="small muted">Right answer: ${lower(s.correct)}</span></td>
+      <td>${WINNER[predicted(s.expected)]}</td>
+      <td><div class="plot">${intervalPair(s1, s.title + ", error", s.error.classical, s.error.bio_inspired, 3)}</div></td>
+      <td><strong>${WINNER[s.winner]}</strong>${s.winner === "tie" ? "" : `<br><span class="small muted">${ratio(s.error.classical.estimate, s.error.bio_inspired.estimate)}</span>`}</td>
+      <td class="tick">${predicted(s.expected) === s.winner ? "✓ Yes" : "✗ No"}</td></tr>`).join("")}
+    <tr><td colspan="2">${LEGEND}</td><td>${tickLabels(s1)}</td><td colspan="2"></td></tr></tbody></table></div>
+    <div class="cols two"><p><strong>Ours won ${wins("bio_inspired")}, standard SHAP won ${wins("classical")}, and ${wins("tie")} were ties. ${held} of ${known.length} expectations held.</strong> Ours is the better choice when a model may have odd opinions about combinations that never happen. It is the worse choice when a harmless drug usually travels with a harmful one.</p>
+    <p class="small muted">${known[0].datasets} invented datasets per situation, with 95% confidence intervals. A gap counts as a win only if it is statistically significant and at least 0.02 wide.${closeTies ? " In the ties, standard SHAP was still slightly but consistently closer." : ""}</p></div>`);
+}
+
+if (main) {
+  add("real", "Real drivers", `<h2 id="real-title"></h2><div class="controls">
+    <label>Crashes <select id="crash"><option value="all">All</option><option value="single">One vehicle</option><option value="multi">Two or more vehicles</option></select></label>
+    <label>Year <select id="year"><option value="2023">2023</option><option value="2024">2024 (preliminary)</option></select></label>
+    <label>Driving errors <select id="label"><option value="driving_error">All recorded errors</option><option value="driving_error_strict">Without careless or reckless driving</option></select></label></div>
+    <div class="cols wide-left"><div class="card stack">${LEGEND}<div id="real-chart"></div><p class="small muted">Average contribution to the prediction among drivers who had the substance, in log-odds. 0 changes nothing; 0.7 doubles the odds of a recorded driving error.</p></div>
+    <div class="card stack"><h3>What this shows</h3><div id="real-text" class="stack"></div></div></div>${basis}`);
+
+  const pairs = y23.combinations.slice(0, 5), top = pairs[0], thc = y23.cannabis_by_thc, change = y23.strongest_substance_changes;
+  add("mixtures", "Drugs together", `<h2>${NAME[top.pair[0]]} and ${top.pair[1]} turn up together ${dec(top.times_chance, 1)} times as often as chance</h2>
+    <div class="cols wide-left"><div class="card scroll"><table><thead><tr><th>Found together</th><th class="n">Drivers</th><th class="n">Times chance</th><th>Substance</th><th class="n">Standard</th><th class="n">Bio-inspired</th></tr></thead><tbody>
+    ${pairs.map(p => p.pair.map((n, i) => `<tr>${i ? "" : `<td rowspan="2"><strong>${NAME[p.pair[0]]} and ${p.pair[1]}</strong></td><td rowspan="2" class="n">${int(p[n].drivers)}</td><td rowspan="2" class="n">${dec(p.times_chance, 1)}</td>`}<td>${NAME[n]}</td><td class="n">${range(p[n].classical)}</td><td class="n">${range(p[n].bio_inspired)}</td></tr>`).join("")).join("")}</tbody></table></div>
+    <div class="stack"><div class="card stack"><h3>Does the leading substance change?</h3><p>Among ${int(change.drivers)} drivers with two or more substances, the two methods named a different leading substance for <strong>${pct(change.share.estimate, 1)}</strong> (${pct(change.share.low, 1)} to ${pct(change.share.high, 1)}).</p></div>
+    <div class="card stack"><h3>Recent or past cannabis use?</h3><p>Active THC points to recent use. Carboxy-THC alone can stay in blood long after, so it may only show past use.</p>
+    <table><thead><tr><th>Average contribution</th><th class="n">Standard</th><th class="n">Bio-inspired</th></tr></thead><tbody>${[["active", "Active THC"], ["past_use_only", "Past use only"]].filter(([k]) => thc[k].drivers).map(([k, t]) => `<tr><td>${t}<br><span class="small muted">${int(thc[k].drivers)} drivers</span></td><td class="n">${range(thc[k].classical)}</td><td class="n">${range(thc[k].bio_inspired)}</td></tr>`).join("")}</tbody></table>
+    <p class="small muted">The model is only told "cannabis", so neither explanation can tell the two apart. A lab report should.</p></div></div></div>
+    <p class="small muted">Average contributions to the prediction in log-odds, drivers from 2023. Only ${coverage}. Ranges are 95% confidence intervals.</p>`);
+}
+
+if (R.examples) add("driver", "Pick a driver", `<h2>Pick a driver and compare both explanations</h2>
+  <div class="controls"><label>Driver <select id="pick">${R.examples.map((e, i) => `<option value="${i}">${e.title}${R.examples[i - 1]?.title === e.title ? " (second example)" : ""}</option>`).join("")}</select></label><button id="prev">Previous (P)</button><button id="next">Next (N)</button></div>
+  <div class="cols wide-left"><div id="driver-left"></div><div id="driver-right" class="card stack"></div></div>
+  <p class="small muted">Real drivers from 2023. Age is given as a band, with no case number, date or place.</p>`);
+
+if (y23?.checks) {
+  const c = y23.checks, worst = m => Math.max(...Object.values(c.typical_change_between_seeds[m]));
+  const METHOD = { causal_order: "Causal ordering only", realistic: "Real neighbours only", bio_inspired: "Bio-inspired SHAP (all three)", original_formula: "Our first formula" };
+  const exact = e => e.largest < 1e-6;
+  add("trust", "Limits", `<h2>What to trust, and what not to claim</h2><div class="cols two">
+    <div class="card stack"><h3>Do the contributions add up to the prediction?</h3><table><thead><tr><th>Method</th><th class="n">Average miss</th><th>Adds up?</th></tr></thead><tbody>
+      ${Object.entries(c.additivity_error).map(([m, e]) => `<tr><td>${METHOD[m]}</td><td class="n">${exact(e) ? "0" : dec(e.mean, 2)}</td><td class="tick">${exact(e) ? "✓ Yes" : "✗ No"}</td></tr>`).join("")}</tbody></table>
+      <p>Our first formula rescaled the weights and broke this basic rule. We replaced it with causal ordering, which keeps it.</p></div>
+    <div class="card stack"><h3>Do the answers stay put?</h3><p>We explained ${int(c.drivers)} drivers again and again with different comparison drivers. For the least steady factor, the typical change was <strong>${dec(worst("bio_inspired"), 3)}</strong> with ours and <strong>${dec(worst("classical"), 3)}</strong> with standard SHAP.</p>
+      <h3>When ours is the wrong tool</h3><p>When two drugs usually come together, our method can pass credit to the harmless one. Use standard SHAP there, or report both.</p></div>
+    <div class="card stack" style="grid-column:1/-1"><h3>Limits</h3><ul>
+      <li>A contribution is to the <strong>model's prediction</strong>. It does not show that a drug led to the crash. That judgement belongs to a toxicologist.</li>
+      <li>Only ${coverage}. Untested drivers may differ, so the results describe tested drivers who died at the scene.</li>
+      <li>The records say whether a drug was present, not how much. Only alcohol has a measured amount in every year.</li>
+      <li>The model is modest (AUC ${dec(y23.accuracy.auc.estimate, 2)}). Use it to study the method, never to judge one person.</li></ul></div></div>`);
+}
+
+$("main").innerHTML = sections.map(s => `<section id="${s.id}" aria-label="${s.name}">${s.html}</section>`).join("");
+$("nav").innerHTML = sections.map(s => `<a href="#${s.id}">${s.name}</a>`).join("") + `<span class="small muted">← → to move</span>`;
+
+/* ---------- the two sections that respond ---------- */
+function numbers(rows) {
+  return `<details><summary>Show the numbers</summary><table class="small"><thead><tr><th></th><th class="n">Standard</th><th class="n">Bio-inspired</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join("")}</tbody></table></details>`;
+}
+function drawReal() {
+  const t = R.real_drivers[$("#label").value].years[$("#year").value].substances[$("#crash").value];
+  const shown = SUBSTANCES.filter(n => t[n].drivers > 1), s = scale(shown.flatMap(n => [t[n].classical, t[n].bio_inspired].flatMap(v => [v.low, v.high])));
+  $("#real-chart").innerHTML = shown.map(n => `<div class="row"><span>${NAME[n]}<small>${int(t[n].drivers)} drivers</small></span><div class="plot">${intervalPair(s, NAME[n], t[n].classical, t[n].bio_inspired)}</div></div>`).join("") + axis(s);
+  const gap = n => Math.abs(t[n].difference.estimate), widest = shown.reduce((a, b) => gap(b) > gap(a) ? b : a), large = shown.filter(n => gap(n) >= .1);
+  const lead = m => shown.reduce((a, b) => t[b][m].estimate > t[a][m].estimate ? b : a);
+  $("#real-title").textContent = lead("classical") === lead("bio_inspired") ? `Both methods say ${lead("classical")} contributed most to the prediction`
+    : `The methods disagree on what contributed most: ${lead("classical")} or ${lead("bio_inspired")}`;
+  $("#real-text").innerHTML = `<p>The biggest gap is for <strong>${widest}</strong>: ${dec(t[widest].classical.estimate)} with standard SHAP and ${dec(t[widest].bio_inspired.estimate)} with ours.</p>
+    <p>${large.length ? `On average the methods differ by 0.1 or more for ${list(large)}.` : "No average differs by as much as 0.1, so on real drivers the two methods mostly agree."}</p>
+    <p>Single drivers can differ more. The methods were over 0.1 apart for ${list(shown.map(n => `${pct(t[n].visibly_different.estimate)} of drivers with ${n}`))}.</p>
+    ${numbers(shown.map(n => [NAME[n], range(t[n].classical), range(t[n].bio_inspired)]))}`;
+}
+if (main) {
+  for (const id of ["#crash", "#year", "#label"]) $(id).addEventListener("change", drawReal);
+  drawReal();
+}
+function drawDriver() {
+  const d = R.examples[$("#pick").value], credit = (m, n) => d[m][FEATURES.indexOf(n)];
+  const lead = m => d.found.reduce((a, b) => credit(m, b) > credit(m, a) ? b : a);
+  const gap = n => Math.abs(credit("classical", n) - credit("bio_inspired", n)), widest = FEATURES.reduce((a, b) => gap(b) > gap(a) ? b : a);
+  $("#driver-left").innerHTML = specimen(d, FEATURES);
+  $("#driver-right").innerHTML = `<div><span class="num">${pct(d.probability)}</span>predicted chance of a recorded driving error</div>
+    <p>The crash record ${d.driving_error ? "<strong>does</strong> list a driving error" : "lists <strong>no</strong> driving error"} for this driver.</p>
+    ${d.found.length > 1 ? `<p>${lead("classical") === lead("bio_inspired") ? `Both methods give the most credit to <strong>${lead("classical")}</strong> among the substances.` : `Standard SHAP gives the most credit to <strong>${lead("classical")}</strong>, ours to <strong>${lead("bio_inspired")}</strong>.`}</p>` : ""}
+    <p>The largest gap between the methods is ${dec(gap(widest))}, for ${lower(NAME[widest])}.</p>
+    ${numbers(FEATURES.map(n => [NAME[n], dec(credit("classical", n)), dec(credit("bio_inspired", n))]))}`;
+}
+function stepDriver(by) {
+  const pick = $("#pick");
+  pick.value = (+pick.value + by + R.examples.length) % R.examples.length;
+  drawDriver();
+}
+if (R.examples) {
+  $("#pick").addEventListener("change", drawDriver);
+  $("#prev").onclick = () => stepDriver(-1);
+  $("#next").onclick = () => stepDriver(1);
+  drawDriver();
+}
+
+/* ---------- moving around ---------- */
+const stops = [...document.querySelectorAll("section")], links = [...document.querySelectorAll("nav a")];
+const here = () => stops.reduce((best, s, i) => s.offsetTop <= scrollY + innerHeight * .4 ? i : best, 0);
+const mark = () => links.forEach((a, i) => i === here() ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+const go = i => {
+  stops[Math.max(0, Math.min(stops.length - 1, i))].scrollIntoView();
+  mark();
+};
+addEventListener("scroll", mark, { passive: true });
+links.forEach((a, i) => a.addEventListener("click", e => { e.preventDefault(); go(i); }));
+mark();
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") document.activeElement.blur();
+  if (e.target.matches("select")) return;
+  const key = e.key.toLowerCase(), at = here();
+  const move = { arrowright: at + 1, pagedown: at + 1, arrowleft: at - 1, pageup: at - 1, home: 0, end: stops.length - 1 }[key];
+  if (move !== undefined) { e.preventDefault(); go(move); }
+  else if (/^[1-9]$/.test(key)) go(+key - 1);
+  else if (R.examples && key === "n") stepDriver(1);
+  else if (R.examples && key === "p") stepDriver(-1);
+});
+addEventListener("pointermove", e => {
+  const over = e.target.closest?.("[data-tip]"), tip = $("#tip");
+  tip.hidden = !over;
+  if (!over) return;
+  tip.textContent = over.dataset.tip;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 10) + "px";
+});
+</script>
+</body>
+</html>
