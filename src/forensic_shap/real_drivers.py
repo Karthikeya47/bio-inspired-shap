@@ -16,8 +16,9 @@ COLUMN = {name: i for i, name in enumerate(codes.FEATURES)}
 CLASSICAL, OURS = "classical", "bio_inspired"
 # Two contributions further apart than this would be read differently on a chart.
 VISIBLE_DIFFERENCE = 0.1
-CLASSICAL_REFERENCE = 2000
 REFERENCE = 10_000
+# Causal ordering alone asks the model about every reference driver, which is slow.
+CAUSAL_ORDER_REFERENCE = 2000
 SEEDS = 5
 
 
@@ -35,11 +36,7 @@ def explain_year(
     reference = encode(training.sample(min(REFERENCE, len(training)), random_state=seed))
     ours = explain(model, drivers, reference, Method.BIO_INSPIRED, SETTING, seed=seed)
     parts = np.array_split(drivers, os.cpu_count() or 1)
-    work = [
-        delayed(tree_shap)(model.booster, part, reference[:CLASSICAL_REFERENCE])
-        for part in parts
-        if len(part)
-    ]
+    work = [delayed(tree_shap)(model.booster, part, reference) for part in parts if len(part)]
     classical = np.concatenate(list(Parallel(n_jobs=-1)(work)))  # type: ignore[arg-type]
     return {CLASSICAL: classical, OURS: ours.contributions}, ours
 
@@ -161,13 +158,13 @@ def checks(model: ErrorModel, training: pd.DataFrame, cohort: pd.DataFrame) -> d
         Method.BIO_INSPIRED,
         Method.ORIGINAL_FORMULA,
     ):
-        people = reference[:CLASSICAL_REFERENCE] if method is Method.CAUSAL_ORDER else reference
+        people = reference[:CAUSAL_ORDER_REFERENCE] if method is Method.CAUSAL_ORDER else reference
         result = explain(model, drivers, people, method, SETTING, donors=200)
         total = result.baseline + result.contributions.sum(axis=1)
         gap = np.abs(total - log_odds)
         off[method.value] = {"mean": float(gap.mean()), "largest": float(gap.max())}
         parts[method.value] = result.contributions
-    parts[CLASSICAL] = tree_shap(model.booster, drivers, reference[:CLASSICAL_REFERENCE])
+    parts[CLASSICAL] = tree_shap(model.booster, drivers, reference)
     parts["classical_by_path"] = tree_shap_by_path(model.booster, drivers)
 
     spread = {}

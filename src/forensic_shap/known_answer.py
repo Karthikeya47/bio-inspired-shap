@@ -216,7 +216,7 @@ def _one_dataset(
     model = ErrorModel(lgb.train(settings, lgb.Dataset(training, errors), 150), settings)
 
     credit = {
-        CLASSICAL: tree_shap(model.booster, drivers, reference[:500]),
+        CLASSICAL: tree_shap(model.booster, drivers, reference),
         BY_PATH: tree_shap_by_path(model.booster, drivers),
     }
     for method in (
