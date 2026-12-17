@@ -1,0 +1,31 @@
+# Slides and team documents stay local (they hold names and USNs)
+*.pptx
+*.ppt
+*.pdf
+*.docx
+*.doc
+/bio_inspired_shap_visuals.html
+/case_study_options.md
+
+# Data: one FARS year is 402 MB unzipped and person.csv passes GitHub's 100 MB limit
+/data/
+*.zip
+
+# Models and outputs
+/models/
+/outputs/
+*.pkl
+*.joblib
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
