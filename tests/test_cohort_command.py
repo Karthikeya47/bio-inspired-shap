@@ -80,7 +80,7 @@ def test_medic_drugs_and_everyday_substances_belong_to_no_group(tmp_path, year, 
 
 def test_a_urine_finding_does_not_flag_a_driver_whose_blood_is_negative(tmp_path):
     row = cohort_from(tmp_path, 2022, [Driver(case=1, drugs=[(BLOOD, 1), (URINE, 5060)])]).loc[1]
-    assert row["cannabis"] == 0
+    assert row.to_dict()["cannabis"] == 0
 
 
 @pytest.mark.parametrize("year", [2018, 2019, 2020, 2024])
@@ -101,7 +101,7 @@ def test_recorded_driving_errors_are_found_wherever_the_year_stores_them(tmp_pat
 @pytest.mark.parametrize("code", [4, 60, 87, 80, 16, 19])
 def test_impairment_and_circumstance_codes_are_not_driving_errors(tmp_path, code):
     cohort = cohort_from(tmp_path, 2022, [Driver(case=1, factors=[code])])
-    assert cohort.loc[1, "driving_error"] == 0
+    assert list(cohort["driving_error"]) == [0]
 
 
 def test_the_strict_label_ignores_careless_and_reckless(tmp_path):
