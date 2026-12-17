@@ -1,0 +1,301 @@
+group,codes,code,name
+cannabis,2018-2021,600,DELTA 9
+cannabis,2018-2021,601,HASHISH OIL
+cannabis,2018-2021,602,HASHISH
+cannabis,2018-2021,603,MARIJUANA/Marihuana
+cannabis,2018-2021,604,MARINOL
+cannabis,2018-2021,605,Tetrahydrocannabinols (THC)
+cannabis,2018-2021,695,"Cannabinoid, Type Unknown"
+cannabis,2022-2024,5060,Delta 9-tetrahydrocannabinol [THC]
+cannabis,2022-2024,5062,11-nor-9-carboxy-delta-9- tetrahydrocannabinol (Carboxy THC)
+cannabis,2022-2024,5063,11-hydroxy-delta-9-tetrahydrocannabinol (Hydroxy-THC)
+cannabis,2022-2024,5064,Cannabigerol [CBG]
+cannabis,2022-2024,5066,Tetrahydrocannabinolic Acid [THCA]
+cannabis,2022-2024,5067,Cannabinol [CBN]
+cannabis,2022-2024,5997,"Cannabinoid, Type Unknown"
+opioids,2018-2021,100,Acetaminophen + Codeine
+opioids,2018-2021,102,Acetyl-alpha-methylfentanyl
+opioids,2018-2021,103,Acetyldihydrocodeine
+opioids,2018-2021,104,ACETYLMETHADOL
+opioids,2018-2021,105,Alfentanil
+opioids,2018-2021,107,Alpha-methylfentanyl
+opioids,2018-2021,109,Alpha-meprodine
+opioids,2018-2021,110,Alphamethadol
+opioids,2018-2021,114,ASPRIN + CODEINE
+opioids,2018-2021,115,Benzethidine
+opioids,2018-2021,117,Benzylmorphine
+opioids,2018-2021,118,Beta-hydroxyfentanyl
+opioids,2018-2021,124,Buprenorphine
+opioids,2018-2021,125,Carfentanil
+opioids,2018-2021,127,Codeine methylbromide
+opioids,2018-2021,128,CODEINE
+opioids,2018-2021,130,Desomorphine
+opioids,2018-2021,131,Dextromoramide
+opioids,2018-2021,136,DIHYDROCODEINE
+opioids,2018-2021,137,Dihydromorphine
+opioids,2018-2021,140,Dimethylthiambutene
+opioids,2018-2021,141,Dioxaphetyl Butyrate
+opioids,2018-2021,147,ETHYLMORPHINE
+opioids,2018-2021,151,FENTANYL
+opioids,2018-2021,152,FIORINAL + CODEINE
+opioids,2018-2021,154,Heroin (Diacetylmorphine)
+opioids,2018-2021,155,HYDROCODONE
+opioids,2018-2021,157,HYDROMORPHONE
+opioids,2018-2021,158,Hydroxypethidine
+opioids,2018-2021,161,Levomoramide
+opioids,2018-2021,162,Levophenacylmorphan
+opioids,2018-2021,163,Levormethorphan
+opioids,2018-2021,164,LEVORPHANOL TARTRATE
+opioids,2018-2021,165,MEPERIDINE (Pethidine)
+opioids,2018-2021,166,Metazocine
+opioids,2018-2021,167,METHADONE
+opioids,2018-2021,169,Methyldihydromorphine
+opioids,2018-2021,170,Methylfentanyl
+opioids,2018-2021,171,Methylphenylpropionoxypiperidine (MPPP)
+opioids,2018-2021,172,Metopon
+opioids,2018-2021,174,Morpheridine
+opioids,2018-2021,177,MORPHINE
+opioids,2018-2021,178,Myrophine
+opioids,2018-2021,180,Nicocodeine
+opioids,2018-2021,183,Norlevorphanol
+opioids,2018-2021,184,Normethadone
+opioids,2018-2021,187,OPIUM
+opioids,2018-2021,188,Oxymorphone
+opioids,2018-2021,189,OXYCODONE
+opioids,2018-2021,190,Parafluorofentanyl
+opioids,2018-2021,193,PENTAZOCINE
+opioids,2018-2021,195,Phenadoxone
+opioids,2018-2021,196,Phenampromide
+opioids,2018-2021,197,Phenanthrine
+opioids,2018-2021,200,Phenoperidine
+opioids,2018-2021,203,Piminodine
+opioids,2018-2021,206,Properidine
+opioids,2018-2021,208,"Propoxyphene (Dextropropoxyphene, bulk (non-dosage forms))"
+opioids,2018-2021,212,Sufentanil
+opioids,2018-2021,224,Dextropropoxyphene (dosage forms)
+opioids,2018-2021,229,Levorphanol
+opioids,2018-2021,230,Methylthiofentanyl
+opioids,2018-2021,232,Opium extract
+opioids,2018-2021,236,Phenylethyl-phenyl-acetoxypiperidine (PEPAP)
+opioids,2018-2021,240,Codeine combination product 90 mg/du
+opioids,2018-2021,244,Dihydrocodeine combination product 90 mg/du
+opioids,2018-2021,245,Dihydrocodeine preparations 10 mg/100 ml or 100 gm
+opioids,2018-2021,251,Meperidine intermediate-A
+opioids,2018-2021,254,Methadone intermediate
+opioids,2018-2021,255,Morphine combination product/50 mg/100 ml or gm
+opioids,2018-2021,256,Opium combination product 25 mg/du
+opioids,2018-2021,257,Opium preparations - 100 mg/100 ml or/100 gm
+opioids,2018-2021,259,"Opium, powdered"
+opioids,2018-2021,295,"Narcotics, Type Unknown"
+opioids,2022-2024,1002,"3,4-dichloro-N-[2-(dimethylamino)cyclohexyl]-N-methylbenzamide (U-47700)"
+opioids,2022-2024,1004,3-Methylthiofentanyl (Methylthiofentanyl)
+opioids,2022-2024,1005,4-Fluorofentanyl
+opioids,2022-2024,1006,5-methyldihydromorphone (Metopon)
+opioids,2022-2024,1008,Acetyl Fentanyl
+opioids,2022-2024,1010,Acetyldihydrocodeine
+opioids,2022-2024,1014,Alphacetylmethadol
+opioids,2022-2024,1021,Benzylmorphine
+opioids,2022-2024,1024,Beta-hydroxyfentanyl
+opioids,2022-2024,1025,Beta-hydroxythiofentanyl
+opioids,2022-2024,1029,Bezitramide
+opioids,2022-2024,1030,Buprenorphine
+opioids,2022-2024,1031,Butorphanol
+opioids,2022-2024,1032,Butyryl Fentanyl
+opioids,2022-2024,1033,Carfentanil
+opioids,2022-2024,1035,Codeine
+opioids,2022-2024,1039,Propoxyphene (dextropropoxyphene)
+opioids,2022-2024,1040,Diacetylmorphine (Heroin)
+opioids,2022-2024,1044,Dihydrocodeine
+opioids,2022-2024,1048,Dimepheptanol (Racemethadol)
+opioids,2022-2024,1054,Ethylmethylthiambutene
+opioids,2022-2024,1056,Etonitazene
+opioids,2022-2024,1059,Fentanyl
+opioids,2022-2024,1060,Furethidine
+opioids,2022-2024,1061,Hydrocodone
+opioids,2022-2024,1062,Hydromorphinol
+opioids,2022-2024,1063,Hydromorphone
+opioids,2022-2024,1064,Hydroxypethidine
+opioids,2022-2024,1068,Levomethorphan
+opioids,2022-2024,1070,Levophenacylmorphan
+opioids,2022-2024,1071,Levorphanol
+opioids,2022-2024,1072,Meperidine (Pethidine)
+opioids,2022-2024,1074,Methadone
+opioids,2022-2024,1076,Methyldihydromorphine
+opioids,2022-2024,1077,3-Methylfentanyl (Methylfentanyl; cis-3-methylfentanyl; trans-3-methylfentanyl)
+opioids,2022-2024,1079,6-Monoacetylmorphine (6-Acetylmorphine; 6-MAM; 6-AM; Heroin metabolite)
+opioids,2022-2024,1082,Morphine
+opioids,2022-2024,1083,Morphine-Free
+opioids,2022-2024,1086,Norbuprenorphine
+opioids,2022-2024,1088,Normeperidine
+opioids,2022-2024,1090,Normorphine
+opioids,2022-2024,1094,Oxycodone
+opioids,2022-2024,1096,Oxymorphone
+opioids,2022-2024,1098,Para-fluorofentanyl (4-Fluorofentanyl; pFF)
+opioids,2022-2024,1112,Tapentadol
+opioids,2022-2024,1117,Tramadol
+opioids,2022-2024,1119,2-fluorofentanyl (ortho-fluorofentanyl)
+opioids,2022-2024,1122,3-Methylmethoxyacetylfentanyl (meta-Methylmethoxyacetylfentanyl)
+opioids,2022-2024,1123,4-anilino-N-phenethylpiperidine (4-ANPP; 4-aminophenyl-1-phenethylpiperidine; Despropionyl fentanyl)
+opioids,2022-2024,1124,4F-butyrylfentanyl (para-fluorobutyrylfentanyl)
+opioids,2022-2024,1127,Acryl Fentanyl (Acryloylfentanyl)
+opioids,2022-2024,1129,Desmethyltramadol (O-desmethyltramadol)
+opioids,2022-2024,1132,Methoxyacetylfentanyl
+opioids,2022-2024,1133,Mitragynine (kratom)
+opioids,2022-2024,1135,Valeryl fentanyl
+opioids,2022-2024,1136,Norfentanyl
+opioids,2022-2024,1137,"2-ethylene-1,5-dimethyl-3,3-diphenylpyrrolidine [EDDP]"
+opioids,2022-2024,1997,"Narcotic Analgesics, Type Unknown"
+sedatives,2018-2021,300,ALPRAZOLAM
+sedatives,2018-2021,301,AMOBARBITAL
+sedatives,2018-2021,303,BARBITURATES
+sedatives,2018-2021,304,BENZODIAZEPINES
+sedatives,2018-2021,306,Bromazepam
+sedatives,2018-2021,307,BUTABARBITAL
+sedatives,2018-2021,312,Chloral Hydrate
+sedatives,2018-2021,313,CHLORDIAZEPOXIDE
+sedatives,2018-2021,315,Clobazam
+sedatives,2018-2021,316,Clonazepam
+sedatives,2018-2021,317,CLORAZEPATE DIPOTASSIUM
+sedatives,2018-2021,318,Clotiazepam
+sedatives,2018-2021,319,Cloxazolam
+sedatives,2018-2021,320,Delorazepam
+sedatives,2018-2021,321,DIAZEPAM
+sedatives,2018-2021,322,Estazolam
+sedatives,2018-2021,328,Flunitrazepam
+sedatives,2018-2021,335,Ketazolam
+sedatives,2018-2021,336,Loprazolam
+sedatives,2018-2021,337,LORAZEPAM
+sedatives,2018-2021,338,Lormetazepam
+sedatives,2018-2021,340,Mecloqualone
+sedatives,2018-2021,342,MEPHOBARBITAL (Methylphenobarbital)
+sedatives,2018-2021,343,MEPROBAMATE
+sedatives,2018-2021,344,METHAQUALONE
+sedatives,2018-2021,349,Nimetazepam
+sedatives,2018-2021,350,Nitrazepam
+sedatives,2018-2021,351,Nordiazepam
+sedatives,2018-2021,352,OXAZEPAM
+sedatives,2018-2021,353,Oxazolam
+sedatives,2018-2021,355,PENTOBARBITAL
+sedatives,2018-2021,358,PHENOBARBITAL
+sedatives,2018-2021,360,PRAZEPAM
+sedatives,2018-2021,362,SECOBARBITAL
+sedatives,2018-2021,367,TEMAZEPAM
+sedatives,2018-2021,368,Tetrazepam
+sedatives,2018-2021,373,TRAIZOLAM
+sedatives,2018-2021,376,Carisoprodol
+sedatives,2018-2021,377,Gamma Hydroxybutryate (GHB)
+sedatives,2018-2021,386,Zaleplon
+sedatives,2018-2021,387,Zolpidem
+sedatives,2018-2021,389,Butobarbital (butethal)
+sedatives,2018-2021,391,Gamma Hydroxybutyric Acid preparations
+sedatives,2018-2021,395,"Depressants, Type Unknown"
+sedatives,2022-2024,2001,7-Amino-clonazepam
+sedatives,2022-2024,2004,Alpha-hydroxyalprazolam
+sedatives,2022-2024,2005,Alprazolam
+sedatives,2022-2024,2008,Amobarbital
+sedatives,2022-2024,2014,Barbital
+sedatives,2022-2024,2017,Bromazepam
+sedatives,2022-2024,2022,Butabarbital
+sedatives,2022-2024,2025,Camazepam
+sedatives,2022-2024,2026,Carisoprodol
+sedatives,2022-2024,2030,Chlordiazepoxide
+sedatives,2022-2024,2039,Clobazam
+sedatives,2022-2024,2041,Clonazepam
+sedatives,2022-2024,2042,Clonazolam
+sedatives,2022-2024,2044,Clorazepate Dipotassium
+sedatives,2022-2024,2049,Delorazepam (chlordesmethyldiazepam; nordiclazepam)
+sedatives,2022-2024,2050,Desalkylflurazepam
+sedatives,2022-2024,2061,Diazepam
+sedatives,2022-2024,2062,Diclazepam
+sedatives,2022-2024,2071,Estazolam
+sedatives,2022-2024,2072,Eszopiclone
+sedatives,2022-2024,2078,Etizolam
+sedatives,2022-2024,2080,Flubromazepam
+sedatives,2022-2024,2081,Flubromazolam
+sedatives,2022-2024,2089,Gamma-Hydroxybutyric Acid (GHB)
+sedatives,2022-2024,2100,Ketazolam
+sedatives,2022-2024,2107,Lorazepam
+sedatives,2022-2024,2108,Lormetazepam
+sedatives,2022-2024,2120,Mephobarbital (Methylphenobarbital)
+sedatives,2022-2024,2122,Meprobamate
+sedatives,2022-2024,2139,Nordiazepam
+sedatives,2022-2024,2146,Oxazepam
+sedatives,2022-2024,2147,Oxazolam
+sedatives,2022-2024,2152,Pentobarbital
+sedatives,2022-2024,2158,Phenobarbital
+sedatives,2022-2024,2170,Pyrazolam
+sedatives,2022-2024,2185,Temazepam
+sedatives,2022-2024,2186,Tetrazepam
+sedatives,2022-2024,2205,Triazolam
+sedatives,2022-2024,2211,Zaleplon
+sedatives,2022-2024,2214,Zolpidem
+sedatives,2022-2024,2215,Zopiclone
+sedatives,2022-2024,2216,Benzodiazepine
+sedatives,2022-2024,2217,Barbiturates
+sedatives,2022-2024,2223,8-Aminoclonazolam
+sedatives,2022-2024,2225,Bromazolam
+sedatives,2022-2024,2997,"Depressants, Type Unknown"
+stimulants,2018-2021,400,AMPHETAMINE SULFATE
+stimulants,2018-2021,401,AMPHETAMINE
+stimulants,2018-2021,402,BENZOYLECGONINE
+stimulants,2018-2021,403,BENZPHETAMINE
+stimulants,2018-2021,404,Cathine (Norpseudoephedrine)
+stimulants,2018-2021,405,Chlorphentermine
+stimulants,2018-2021,407,COCAINE
+stimulants,2018-2021,408,DEXTROAMPHETAMINE
+stimulants,2018-2021,410,Ecgonine
+stimulants,2018-2021,412,FENETHYLLINE
+stimulants,2018-2021,414,Fenproporex
+stimulants,2018-2021,417,METHAMPHETAMINE
+stimulants,2018-2021,418,METHYLPHENIDATE
+stimulants,2018-2021,419,N-Ethylamphetamine
+stimulants,2018-2021,421,PHENDIMETRAZINE
+stimulants,2018-2021,422,PHENMETRAZINE
+stimulants,2018-2021,423,PHENTERMINE
+stimulants,2018-2021,428,Aminorex
+stimulants,2018-2021,429,Cathinone
+stimulants,2018-2021,430,Coca Leaves
+stimulants,2018-2021,433,Modafinil
+stimulants,2018-2021,435,Methylone
+stimulants,2018-2021,437,Methoxy-Methylenedioxyamphetamine
+stimulants,2018-2021,440,Stimulant compounds previously excepted
+stimulants,2018-2021,495,"Stimulants, Type Unknown"
+stimulants,2022-2024,3001,1-(4-methylbenzyl)piperazine (MBZP)
+stimulants,2022-2024,3002,"1,4-dibenzylpiperazine (DBZP)"
+stimulants,2022-2024,3011,4-methyl-alpha-pyrrolidinohexiophenone (MPHP)
+stimulants,2022-2024,3013,4-methylthioamphetamine
+stimulants,2022-2024,3016,Alpha-pyrrolidinopentiothiophenone (alpha-PVT)
+stimulants,2022-2024,3019,Amphetamine
+stimulants,2022-2024,3022,Benzoylecgonine
+stimulants,2022-2024,3023,Benzphetamine
+stimulants,2022-2024,3027,Cathine (Norpseudoephedrine)
+stimulants,2022-2024,3029,Chlorphentermine
+stimulants,2022-2024,3032,Cocaethylene (ethylbenzoylecgonine)
+stimulants,2022-2024,3033,Cocaine
+stimulants,2022-2024,3035,Dextroamphetamine
+stimulants,2022-2024,3037,Diethylpropion
+stimulants,2022-2024,3039,Ecgonine
+stimulants,2022-2024,3041,Ethylethcathinone
+stimulants,2022-2024,3044,Fenethylline
+stimulants,2022-2024,3048,Fluoromethamphetamine
+stimulants,2022-2024,3049,Lisdexamfetamine
+stimulants,2022-2024,3050,Mazindol
+stimulants,2022-2024,3052,Mephedrone (4-methylmethcathinone)
+stimulants,2022-2024,3053,Methamphetamine
+stimulants,2022-2024,3055,Methedrone (4-methoxymethcathinone)
+stimulants,2022-2024,3056,Methiopropamine
+stimulants,2022-2024,3058,Methylone
+stimulants,2022-2024,3059,Methylphenidate
+stimulants,2022-2024,3060,Modafinil
+stimulants,2022-2024,3061,"N, N-Dimethylamphetamine (Dimethylamphetamine)"
+stimulants,2022-2024,3062,Naphyrone
+stimulants,2022-2024,3063,N-Benzylpiperazine (BZP; 1-Benzylpiperazine)
+stimulants,2022-2024,3065,N-Ethylamphetamine
+stimulants,2022-2024,3070,Pentylone
+stimulants,2022-2024,3071,Phendimetrazine
+stimulants,2022-2024,3072,Phenmetrazine
+stimulants,2022-2024,3073,Phentermine
+stimulants,2022-2024,3080,Ecgonine Methyl Ester
+stimulants,2022-2024,3081,Norcocaine
+stimulants,2022-2024,3082,Methylecgonine
+stimulants,2022-2024,3997,"Stimulant, Type Unknown"
