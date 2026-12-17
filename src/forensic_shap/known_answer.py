@@ -272,8 +272,7 @@ def _disagreement(drivers: np.ndarray, reference: np.ndarray, seed: int) -> dict
 
     score = {}
     for method in Method:
-        fixed = method in {Method.CLASSICAL, Method.CAUSAL_ORDER}
-        people = reference[:500] if fixed else reference
+        people = reference[:500] if method is Method.CAUSAL_ORDER else reference
         one, two = (
             explain(
                 m, drivers, people, method, SETTING, donors=200, seed=seed, threads=1
