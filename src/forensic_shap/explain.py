@@ -77,6 +77,7 @@ def explain(
     setting: Setting,
     donors: int = 300,
     seed: int = 0,
+    threads: int | None = None,
 ) -> Explanation:
     """Explain each driver against a reference population.
 
@@ -104,8 +105,8 @@ def explain(
             credit += weights[:, coalition][None, :, None] * value[:, None, :]
         return credit
 
-    blocks = np.array_split(drivers, max(1, len(drivers) // 8))
-    with ThreadPoolExecutor() as pool:
+    blocks = np.array_split(drivers, max(1, len(drivers) // 64))
+    with ThreadPoolExecutor(threads) as pool:
         by_stage = np.concatenate(list(pool.map(explain_block, blocks)))
     return Explanation(baseline=float(baseline.sum()), by_stage=by_stage)
 

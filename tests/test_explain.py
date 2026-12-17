@@ -8,10 +8,13 @@ from itertools import permutations, product
 
 import lightgbm as lgb
 import numpy as np
+import pandas as pd
 import pytest
 
+from forensic_shap import codes
 from forensic_shap.explain import Exact, Method, Number, Setting, explain, tree_shap
-from forensic_shap.model import ErrorModel
+from forensic_shap.model import SETTING as MODEL_SETTING
+from forensic_shap.model import ErrorModel, encode
 
 # Two background factors, then two substances.
 SETTING = Setting(
@@ -135,6 +138,29 @@ def test_a_missing_value_is_explained_like_any_other():
     assert np.isfinite(result.contributions).all()
 
 
+def test_realistic_sampling_ignores_what_a_model_thinks_of_impossible_people():
+    """Nobody takes both drugs here, so a model's opinion of doing so should not matter."""
+    reference = people(20_000, seed=11)
+    reference = reference[(reference[:, 2] == 0) | (reference[:, 3] == 0)]
+    drivers = reference[:50]
+
+    def plain(x):
+        return (x[:, 2] + 0.5 * x[:, 3])[:, None]
+
+    def odd(x):
+        return plain(x) + 3 * (x[:, 2] * x[:, 3])[:, None]
+
+    def change(method):
+        one, two = (
+            explain(m, drivers, reference, method, SETTING, donors=200) for m in (plain, odd)
+        )
+        return np.abs(one.contributions - two.contributions).max()
+
+    assert change(Method.BIO_INSPIRED) < 1e-12
+    assert change(Method.REALISTIC) < 1e-12
+    assert change(Method.CLASSICAL) > 0.1
+
+
 def test_a_staged_tree_model_gives_the_same_explanation_every_time():
     """LightGBM mixes up tree ranges when threads ask for different ones at the same moment."""
     x = people(2000, seed=7)
@@ -162,3 +188,21 @@ def test_remembered_answers_equal_the_tree_library():
     unseen[::40, 1] = np.nan
     for rows in (x, unseen, x):  # the third pass is answered from memory
         np.testing.assert_allclose(model(rows).sum(axis=1), model.log_odds(rows), atol=1e-9)
+
+
+def test_the_library_agrees_when_alcohol_falls_exactly_on_a_threshold():
+    """Thresholds sit halfway between training levels, where the library used to misroute people."""
+
+    def drivers_with(levels: np.ndarray) -> np.ndarray:
+        cohort = pd.DataFrame({name: np.zeros(len(levels)) for name in codes.FEATURES})
+        return encode(cohort.assign(vehicle_type="car", alcohol=levels))
+
+    learned = np.tile(np.arange(0, 400, 2) / 1000, 5)
+    x = drivers_with(learned)
+    y = np.random.default_rng(0).random(len(x)) < learned * 2
+    settings = {"objective": "binary", "verbose": -1, "min_data_in_leaf": 5}
+    booster = lgb.train(settings, lgb.Dataset(x, y), 100)
+    model, reference = ErrorModel(booster, {}), x[::7]
+    halfway = drivers_with(np.arange(1, 399, 2) / 1000)
+    credit = explain(model, halfway, reference, Method.CLASSICAL, MODEL_SETTING).contributions
+    np.testing.assert_allclose(tree_shap(booster, halfway, reference), credit, atol=1e-6)

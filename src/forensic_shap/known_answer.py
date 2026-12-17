@@ -4,7 +4,9 @@ Every scenario has one property that follows from its rule, whichever method is 
 the expected outcome and the threshold for calling a winner were fixed before the first run.
 """
 
+import os
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 
 import lightgbm as lgb
@@ -57,7 +59,7 @@ def _background(x: np.ndarray) -> np.ndarray:
 def _additive(x: np.ndarray) -> np.ndarray:
     return (
         _background(x)
-        + 5 * col(x, "alcohol")
+        + 0.005 * col(x, "alcohol")
         + 0.4 * col(x, "cannabis")
         + 0.8 * col(x, "stimulants")
         + 0.6 * col(x, "opioids")
@@ -67,7 +69,7 @@ def _additive(x: np.ndarray) -> np.ndarray:
 
 
 def _harmless_companion(x: np.ndarray) -> np.ndarray:
-    return _background(x) + 5 * col(x, "alcohol") + 1.5 * col(x, "opioids") - 0.6
+    return _background(x) + 0.005 * col(x, "alcohol") + 1.5 * col(x, "opioids") - 0.6
 
 
 def _shared_cause(x: np.ndarray) -> np.ndarray:
@@ -163,12 +165,33 @@ def run(
 ) -> list[dict]:
     """Score every method on every scenario. `cohort` supplies realistic people to draw from."""
     complete = cohort[~np.isnan(cohort).any(axis=1)]
+    jobs = [(which, seed) for which in range(len(SCENARIOS)) for seed in range(datasets)]
+    # Each worker handles one dataset on one core, which is far faster than sharing the cores.
+    os.environ["OMP_NUM_THREADS"] = "1"
+    workers = max(1, (os.cpu_count() or 2) // 2)
+    with ProcessPoolExecutor(
+        workers, initializer=_start_worker, initargs=(complete, people, explained)
+    ) as pool:
+        runs = list(pool.map(_work, jobs))
+    del os.environ["OMP_NUM_THREADS"]
     results = []
-    for scenario in SCENARIOS:
-        runs = [_one_dataset(scenario, complete, s, people, explained) for s in range(datasets)]
-        results.append(_summarise(scenario, runs))
+    for which, scenario in enumerate(SCENARIOS):
+        mine = [run for run, (w, _) in zip(runs, jobs, strict=True) if w == which]
+        results.append(_summarise(scenario, mine))
         print(f"  {scenario.name}: {results[-1]['winner']}", flush=True)
     return results
+
+
+_shared: dict = {}
+
+
+def _start_worker(cohort: np.ndarray, people: int, explained: int) -> None:
+    _shared.update(cohort=cohort, people=people, explained=explained)
+
+
+def _work(job: tuple[int, int]) -> dict:
+    which, seed = job
+    return _one_dataset(SCENARIOS[which], seed=seed, **_shared)
 
 
 def _one_dataset(
@@ -198,7 +221,9 @@ def _one_dataset(
         Method.ORIGINAL_FORMULA,
     ):
         people_to_ask = reference[:500] if method is Method.CAUSAL_ORDER else reference
-        result = explain(model, drivers, people_to_ask, method, SETTING, donors=200, seed=seed)
+        result = explain(
+            model, drivers, people_to_ask, method, SETTING, donors=200, seed=seed, threads=1
+        )
         credit[method.value] = result.contributions
         if method is Method.ORIGINAL_FORMULA:
             total = result.baseline + result.contributions.sum(axis=1)
@@ -209,9 +234,11 @@ def _one_dataset(
         return scenario.rule(x)[:, None]
 
     target = {
-        "average_driver": explain(rule, drivers, reference[:200], Method.CLASSICAL, SETTING),
+        "average_driver": explain(
+            rule, drivers, reference[:200], Method.CLASSICAL, SETTING, threads=1
+        ),
         "similar_drivers": explain(
-            rule, drivers, reference, Method.BIO_INSPIRED, SETTING, donors=200
+            rule, drivers, reference, Method.BIO_INSPIRED, SETTING, donors=200, threads=1
         ),
     }
     return {
@@ -243,7 +270,9 @@ def _disagreement(drivers: np.ndarray, reference: np.ndarray, seed: int) -> dict
         fixed = method in {Method.CLASSICAL, Method.CAUSAL_ORDER}
         people = reference[:500] if fixed else reference
         one, two = (
-            explain(m, drivers, people, method, SETTING, donors=200, seed=seed).contributions
+            explain(
+                m, drivers, people, method, SETTING, donors=200, seed=seed, threads=1
+            ).contributions
             for m in (plain, odd)
         )
         score[method.value] = float(np.abs(one - two)[:, SUBSTANCE_COLUMNS].mean())

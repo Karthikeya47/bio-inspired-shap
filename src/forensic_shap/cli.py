@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from forensic_shap import codes, known_answer
+from forensic_shap import codes, known_answer, real_drivers
 from forensic_shap.cohort import EXPECTED_DRIVERS, build_cohort
-from forensic_shap.model import encode
+from forensic_shap.model import ErrorModel, crash_ids, encode, measure, train
 
 TRAIN_UNTIL, TEST_YEAR, EXTRA_YEAR = 2022, 2023, 2024
 
@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     steps = {
         "cohort": (cohort_step, "build the cohort, one row per deceased driver"),
+        "real-drivers": (real_drivers_step, "train the model and explain real drivers"),
         "known-answer": (known_answer_step, "score the methods on synthetic drivers"),
     }
     for name, (_, text) in steps.items():
@@ -61,6 +62,45 @@ def cohort_step(args: argparse.Namespace) -> None:
     print(f"Cohort: {len(cohort):,} drivers")
 
 
+def real_drivers_step(args: argparse.Namespace) -> None:
+    cohort = load_cohort(args.out)
+    training = cohort[cohort["year"] <= TRAIN_UNTIL]
+    sections: dict[str, dict] = {}
+    for label in ("driving_error", "driving_error_strict"):
+        model = fit(training, label)
+        years = {}
+        for year in (TEST_YEAR, EXTRA_YEAR):
+            drivers = cohort[cohort["year"] == year].reset_index(drop=True)
+            credit, ours = real_drivers.explain_year(model, training, drivers)
+            years[str(year)] = {
+                "accuracy": measure(model, drivers, label),
+                "substances": real_drivers.compare(drivers, credit),
+                "combinations": real_drivers.combinations_table(drivers, credit),
+                "strongest_substance_changes": real_drivers.strongest_substance_changes(
+                    drivers, credit
+                ),
+                "importance": real_drivers.overall_importance(credit, crash_ids(drivers)),
+                "cannabis_by_thc": real_drivers.cannabis_by_thc(drivers, credit),
+            }
+            if label == "driving_error" and year == TEST_YEAR:
+                years[str(year)]["by_stage"] = real_drivers.by_stage(ours)
+                years[str(year)]["checks"] = real_drivers.checks(model, training, drivers)
+                examples = real_drivers.example_drivers(model, drivers, credit, ours)
+                save_section(args.out, "examples", examples)
+            print(f"  {label} {year}: {years[str(year)]['accuracy']['auc']}", flush=True)
+        sections[label] = {
+            "trees": model.params["trees"],
+            "leaves": model.params["num_leaves"],
+            "training_drivers": len(training),
+            "years": years,
+        }
+    save_section(args.out, "real_drivers", sections)
+
+
+def fit(training: pd.DataFrame, label: str) -> ErrorModel:
+    return train(encode(training), training[label].to_numpy(), crash_ids(training))
+
+
 def known_answer_step(args: argparse.Namespace) -> None:
     cohort = load_cohort(args.out)
     people = encode(cohort[cohort["year"] <= TRAIN_UNTIL])
@@ -72,7 +112,7 @@ def load_cohort(out: Path) -> pd.DataFrame:
     path = out / "cohort.csv"
     if not path.exists():
         sys.exit("Run the cohort step first")
-    return pd.read_csv(path, keep_default_na=True)
+    return pd.read_csv(path)
 
 
 def save_section(out: Path, name: str, section: object) -> None:

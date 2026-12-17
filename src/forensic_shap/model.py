@@ -21,7 +21,7 @@ SETTING = Setting(
         "sex": Exact(),
         "hour": Number(3, period=24),
         "vehicle_type": Exact(),
-        "alcohol": Number(0.04),
+        "alcohol": Number(40),
         "cannabis": Exact(),
         "stimulants": Exact(),
         "opioids": Exact(),
@@ -82,9 +82,15 @@ class ErrorModel:
         return self.answers[cell]
 
     def _ask_trees(self, rows: np.ndarray) -> np.ndarray:
+        # Waking every core for a handful of rows costs more than it saves.
+        threads = 1 if len(rows) < 2000 else 0
         stages = [
             self.booster.predict(
-                rows, raw_score=True, start_iteration=int(a), num_iteration=int(b - a)
+                rows,
+                raw_score=True,
+                start_iteration=int(a),
+                num_iteration=int(b - a),
+                num_threads=threads,
             )
             for a, b in zip(self.cuts[:-1], self.cuts[1:], strict=True)
         ]
@@ -98,11 +104,18 @@ class ErrorModel:
 
 
 def encode(cohort: pd.DataFrame) -> np.ndarray:
-    """The model's inputs, and nothing else: one column per feature in `codes.FEATURES`."""
+    """The model's inputs, and nothing else: one column per feature in `codes.FEATURES`.
+
+    Alcohol is in whole thousandths. With fractions such as 0.212, the SHAP library rounds tree
+    thresholds differently from LightGBM and can send a driver down the wrong branch.
+    """
     order = {name: i for i, name in enumerate(codes.VEHICLE_TYPES)}
     return (
         cohort[codes.FEATURES]
-        .assign(vehicle_type=cohort["vehicle_type"].map(order))
+        .assign(
+            vehicle_type=cohort["vehicle_type"].map(order),
+            alcohol=(cohort["alcohol"] * 1000).round(),
+        )
         .to_numpy(dtype=float)
     )
 

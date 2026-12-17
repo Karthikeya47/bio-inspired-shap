@@ -7,6 +7,20 @@ import numpy as np
 REPEATS = 1000
 
 
+def crash_mean(values: np.ndarray, crashes: np.ndarray, repeats: int = REPEATS) -> dict[str, float]:
+    """The mean over drivers. Same idea as `crash_bootstrap`, but only needs totals per crash."""
+    rng = np.random.default_rng(0)
+    _, crash = np.unique(crashes, return_inverse=True)
+    size = np.bincount(crash)
+    total = np.bincount(crash, weights=values)
+    draws = []
+    for _ in range(repeats):
+        picked = rng.integers(0, len(size), len(size))
+        draws.append(total[picked].sum() / size[picked].sum())
+    low, high = np.percentile(draws, [2.5, 97.5])
+    return {"estimate": float(values.mean()), "low": float(low), "high": float(high)}
+
+
 def crash_bootstrap(
     statistic: Callable[[np.ndarray], float], crashes: np.ndarray, repeats: int = REPEATS
 ) -> dict[str, float]:
