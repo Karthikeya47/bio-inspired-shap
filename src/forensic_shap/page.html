@@ -301,7 +301,7 @@ function numbers(rows) {
 }
 // Which of our changes moved alcohol? Compare each change on its own with standard SHAP.
 const size = y23?.checks.mean_size_by_method;
-const moved = m => { const share = size[m].alcohol / size.classical.alcohol - 1; return `${share < 0 ? "lowered" : "raised"} alcohol's average size by ${pct(Math.abs(share))}`; };
+const moved = m => { const share = size[m].alcohol / size.classical.alcohol - 1; return Math.abs(share) < .015 ? "hardly changed it" : `${share < 0 ? "lowered" : "raised"} alcohol's average size by ${pct(Math.abs(share))}`; };
 const why = size ? `<p>We switched on one change at a time to see why. Real neighbours alone ${moved("realistic")}. Causal ordering alone ${moved("causal_order")}. That fits the data: ${pct(main.drinking_among_alike.to_drinkers)} of people resembling a drinking driver had also drunk, against ${pct(main.drinking_among_alike.to_non_drinkers)} for other drivers.</p>` : "";
 function drawReal() {
   const t = R.real_drivers[$("#label").value].years[$("#year").value].substances[$("#crash").value];
