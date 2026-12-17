@@ -1,11 +1,13 @@
 """Seam 1: FARS files in, cohort out."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
 import pytest
 from fars_files import BLOOD, URINE, Driver, write_year
 
+from forensic_shap import codes
 from forensic_shap.cli import main
 
 
@@ -98,10 +100,27 @@ def test_recorded_driving_errors_are_found_wherever_the_year_stores_them(tmp_pat
     assert cohort["driving_error"].to_dict() == {1: 0, 2: 1, 3: 1, 4: 0}
 
 
+@pytest.mark.parametrize("year", codes.YEARS)
 @pytest.mark.parametrize("code", [4, 60, 87, 80, 16, 19])
-def test_impairment_and_circumstance_codes_are_not_driving_errors(tmp_path, code):
-    cohort = cohort_from(tmp_path, 2022, [Driver(case=1, factors=[code])])
+def test_impairment_and_circumstance_codes_are_not_driving_errors(tmp_path, year, code):
+    cohort = cohort_from(tmp_path, year, [Driver(case=1, factors=[code])])
     assert list(cohort["driving_error"]) == [0]
+
+
+@pytest.mark.parametrize("year", codes.YEARS)
+def test_records_of_suspected_impairment_never_change_the_cohort(tmp_path, year):
+    sober = Driver(case=1, factors=[38])
+    suspected = replace(
+        sober,
+        reported_drinking=1,
+        reported_drugs=1,
+        impairment=[9],
+        violations=[1, 7, 9, 11, 19],
+    )
+    plain = cohort_from(tmp_path / "plain", year, [sober])
+    reported = cohort_from(tmp_path / "reported", year, [suspected])
+    pd.testing.assert_frame_equal(plain, reported)
+    assert not set(plain.columns) & codes.IMPAIRMENT_FIELDS
 
 
 def test_the_strict_label_ignores_careless_and_reckless(tmp_path):
@@ -112,10 +131,11 @@ def test_the_strict_label_ignores_careless_and_reckless(tmp_path):
     assert list(cohort["driving_error_strict"]) == [0, 1]
 
 
-def test_background_factors_and_alcohol_are_decoded(tmp_path):
+@pytest.mark.parametrize("year", codes.YEARS)
+def test_background_factors_and_alcohol_are_decoded(tmp_path, year):
     cohort = cohort_from(
         tmp_path,
-        2022,
+        year,
         [
             Driver(case=1, age=33, sex=2, hour=23, body=80, alcohol=152),
             Driver(case=2, age=999, sex=9, hour=99, body=14),

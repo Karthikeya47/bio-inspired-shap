@@ -167,13 +167,18 @@ def run(
     complete = cohort[~np.isnan(cohort).any(axis=1)]
     jobs = [(which, seed) for which in range(len(SCENARIOS)) for seed in range(datasets)]
     # Each worker handles one dataset on one core, which is far faster than sharing the cores.
-    os.environ["OMP_NUM_THREADS"] = "1"
     workers = max(1, (os.cpu_count() or 2) // 2)
-    with ProcessPoolExecutor(
-        workers, initializer=_start_worker, initargs=(complete, people, explained)
-    ) as pool:
-        runs = list(pool.map(_work, jobs))
-    del os.environ["OMP_NUM_THREADS"]
+    before = os.environ.get("OMP_NUM_THREADS")
+    os.environ["OMP_NUM_THREADS"] = "1"
+    try:
+        with ProcessPoolExecutor(
+            workers, initializer=_start_worker, initargs=(complete, people, explained)
+        ) as pool:
+            runs = list(pool.map(_work, jobs))
+    finally:
+        del os.environ["OMP_NUM_THREADS"]
+        if before is not None:
+            os.environ["OMP_NUM_THREADS"] = before
     results = []
     for which, scenario in enumerate(SCENARIOS):
         mine = [run for run, (w, _) in zip(runs, jobs, strict=True) if w == which]
@@ -281,7 +286,9 @@ def _disagreement(drivers: np.ndarray, reference: np.ndarray, seed: int) -> dict
 
 def _summarise(scenario: Scenario, runs: list[dict]) -> dict:
     scores = {m: np.array([r["score"][m] for r in runs]) for m in METHODS if m in runs[0]["score"]}
-    comparison = _paired(scores["bio_inspired"], scores[CLASSICAL])
+    against_classical = {m: _paired(s, scores[CLASSICAL]) for m, s in scores.items()}
+    del against_classical[CLASSICAL]
+    comparison = against_classical["bio_inspired"]
     clear = comparison["p_value"] < 0.05 and abs(comparison["gap"]) >= SMALLEST_MEANINGFUL_GAP
     winner = "tie" if not clear else ("bio_inspired" if comparison["gap"] < 0 else CLASSICAL)
     summary = {
@@ -291,7 +298,7 @@ def _summarise(scenario: Scenario, runs: list[dict]) -> dict:
         "expected": scenario.expected,
         "datasets": len(runs),
         "error": {m: _mean_with_interval(s) for m, s in scores.items()},
-        "bio_inspired_minus_classical": comparison,
+        "minus_classical": against_classical,
         "winner": winner,
     }
     if "secondary" in runs[0]:

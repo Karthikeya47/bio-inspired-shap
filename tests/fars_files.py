@@ -26,29 +26,38 @@ class Driver:
     drugs: list[tuple[int, int]] = field(default_factory=lambda: [(BLOOD, 1)])
     factors: list[int] = field(default_factory=lambda: [0])
     speeding: int = 0
+    reported_drinking: int = 0
+    reported_drugs: int = 0
+    impairment: list[int] = field(default_factory=lambda: [0])
+    violations: list[int] = field(default_factory=lambda: [0])
 
 
 def write_year(folder: Path, year: int, drivers: Iterable[Driver]) -> None:
     drivers = list(drivers)
-    people, vehicles, drugs, factors = [], [], [], []
+    people, vehicles, drugs, factors, impairments, violations = [], [], [], [], [], []
     for d in drivers:
         key = {"STATE": 1, "ST_CASE": d.case, "VEH_NO": d.vehicle}
         people.append(
             key
             | {"PER_NO": 1, "PER_TYP": 1, "AGE": d.age, "SEX": d.sex, "HOUR": d.hour}
             | {"INJ_SEV": d.injury, "DOA": d.death_at_scene, "ALC_RES": d.alcohol}
-            | {"DRINKING": 1, "DRUGS": 1}
+            | {"DRINKING": d.reported_drinking, "DRUGS": d.reported_drugs}
         )
         slots = (d.factors + [0, 0, 0, 0])[:4]
         old_slots = {f"DR_SF{i + 1}": code for i, code in enumerate(slots)} if year < 2020 else {}
         vehicles.append(
-            key | {"BODY_TYP": d.body, "SPEEDREL": d.speeding, "DR_DRINK": 1} | old_slots
+            key
+            | {"BODY_TYP": d.body, "SPEEDREL": d.speeding, "DR_DRINK": d.reported_drinking}
+            | old_slots
         )
+        impairments += [key | {"DRIMPAIR": code} for code in d.impairment]
+        violations += [key | {"VIOLATION": code} for code in d.violations]
         drugs += [key | {"PER_NO": 1, "DRUGSPEC": s, "DRUGRES": c} for s, c in d.drugs]
         factors += [key | {"DRIVERRF": code} for code in d.factors]
     # A passenger, who must never be mistaken for a driver.
     people.append(people[0] | {"PER_NO": 2, "PER_TYP": 2})
     tables = {"person": people, "vehicle": vehicles, "drugs": drugs}
+    tables |= {"drimpair": impairments, "violatn": violations}
     if year >= 2020:
         tables["driverrf"] = factors
     folder.mkdir(parents=True, exist_ok=True)

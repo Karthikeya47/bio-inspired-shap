@@ -82,7 +82,7 @@ def drug_group_codes(year: int) -> dict[str, set[int]]:
 def vehicle_type(body: int) -> str:
     if 80 <= body <= 89:
         return "motorcycle"
-    if 1 <= body <= 13 or body == 17:
+    if 1 <= body <= 13 or body == 17:  # 17 is a three-door coupe, inside the utility range
         return "car"
     if 14 <= body <= 19:
         return "suv"

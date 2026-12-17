@@ -11,7 +11,7 @@ from sklearn.model_selection import GroupKFold
 
 from forensic_shap import codes
 from forensic_shap.explain import Exact, Number, Setting
-from forensic_shap.intervals import crash_bootstrap
+from forensic_shap.intervals import crash_bootstrap, crash_mean
 
 SETTING = Setting(
     features=codes.FEATURES,
@@ -162,7 +162,7 @@ def measure(model: ErrorModel, cohort: pd.DataFrame, label: str) -> dict:
         "calibration": [
             {
                 "predicted": float(p[bins == b].mean()),
-                "observed": float(y[bins == b].mean()),
+                "observed": crash_mean(y[bins == b].astype(float), crashes[bins == b]),
                 "drivers": int((bins == b).sum()),
             }
             for b in np.unique(bins)

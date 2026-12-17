@@ -1,20 +1,22 @@
 """Explains real drivers with both methods and reports where they agree and disagree."""
 
+import os
 from itertools import combinations
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
 
 from forensic_shap import codes
 from forensic_shap.explain import Explanation, Method, explain, tree_shap, tree_shap_by_path
-from forensic_shap.intervals import crash_mean
+from forensic_shap.intervals import crash_bootstrap, crash_mean
 from forensic_shap.model import SETTING, ErrorModel, crash_ids, encode
 
 COLUMN = {name: i for i, name in enumerate(codes.FEATURES)}
 CLASSICAL, OURS = "classical", "bio_inspired"
 # Two contributions further apart than this would be read differently on a chart.
 VISIBLE_DIFFERENCE = 0.1
-CLASSICAL_REFERENCE = 500
+CLASSICAL_REFERENCE = 2000
 REFERENCE = 10_000
 SEEDS = 5
 
@@ -32,7 +34,13 @@ def explain_year(
     drivers = encode(cohort)
     reference = encode(training.sample(min(REFERENCE, len(training)), random_state=seed))
     ours = explain(model, drivers, reference, Method.BIO_INSPIRED, SETTING, seed=seed)
-    classical = tree_shap(model.booster, drivers, reference[:CLASSICAL_REFERENCE])
+    parts = np.array_split(drivers, os.cpu_count() or 1)
+    work = [
+        delayed(tree_shap)(model.booster, part, reference[:CLASSICAL_REFERENCE])
+        for part in parts
+        if len(part)
+    ]
+    classical = np.concatenate(list(Parallel(n_jobs=-1)(work)))  # type: ignore[arg-type]
     return {CLASSICAL: classical, OURS: ours.contributions}, ours
 
 
@@ -83,12 +91,17 @@ def combinations_table(cohort: pd.DataFrame, credit: dict[str, np.ndarray]) -> l
         table.append(
             {
                 "pair": [a, b],
-                "times_chance": float(both.mean() / (has_a.mean() * has_b.mean())),
+                "times_chance": crash_bootstrap(
+                    lambda i, a=has_a, b=has_b: float(
+                        (a & b)[i].mean() / (a[i].mean() * b[i].mean())
+                    ),
+                    crash_ids(cohort),
+                ),
                 a: _among(cohort, credit, a, both),
                 b: _among(cohort, credit, b, both),
             }
         )
-    return sorted(table, key=lambda row: -row["times_chance"])
+    return sorted(table, key=lambda row: -row["times_chance"]["estimate"])
 
 
 def strongest_substance_changes(cohort: pd.DataFrame, credit: dict[str, np.ndarray]) -> dict:
@@ -106,9 +119,32 @@ def strongest_substance_changes(cohort: pd.DataFrame, credit: dict[str, np.ndarr
 
 def cannabis_by_thc(cohort: pd.DataFrame, credit: dict[str, np.ndarray]) -> dict:
     """The model only sees "cannabis", so equal credit means it cannot tell past use from recent."""
+    kinds = {k: (cohort["thc"] == k).to_numpy() for k in ("active", "past_use_only")}
+    result: dict = {k: _among(cohort, credit, "cannabis", who) for k, who in kinds.items()}
+    if all(who.any() for who in kinds.values()):
+        active, past = kinds.values()
+        result["active_minus_past"] = {
+            m: crash_bootstrap(
+                lambda i, c=c[:, COLUMN["cannabis"]]: float(
+                    c[i][active[i]].mean() - c[i][past[i]].mean()
+                ),
+                crash_ids(cohort),
+            )
+            for m, c in credit.items()
+        }
+    return result
+
+
+def drinking_among_alike(cohort: pd.DataFrame) -> dict[str, float]:
+    """Share who drank among people of similar age, sex, time and vehicle to each driver."""
+    drank = pd.Series(has_substance(cohort, "alcohol"), index=cohort.index, dtype=float)
+    ages = pd.cut(cohort["age"], [0, 25, 35, 45, 60, 130])
+    alike = drank.groupby(
+        [ages, cohort["sex"], cohort["hour"] // 4, cohort["vehicle_type"]], observed=True
+    ).transform("mean")
     return {
-        kind: _among(cohort, credit, "cannabis", (cohort["thc"] == kind).to_numpy())
-        for kind in ("active", "past_use_only")
+        "to_drinkers": float(alike[drank == 1].mean()),
+        "to_non_drinkers": float(alike[drank == 0].mean()),
     }
 
 
@@ -141,8 +177,11 @@ def checks(model: ErrorModel, training: pd.DataFrame, cohort: pd.DataFrame) -> d
         spread[method] = dict(
             zip(codes.FEATURES, values.std(axis=0, ddof=1).mean(axis=0).tolist(), strict=True)
         )
+    drank = has_substance(sample, "alcohol")
+    gaps = [(r[OURS] - r[CLASSICAL])[drank, COLUMN["alcohol"]].mean() for r in repeats]
     return {
         "drivers": len(sample),
+        "alcohol_gap_by_comparison_group": [float(g) for g in gaps],
         "additivity_error": off,
         "typical_change_between_seeds": spread,
         "mean_size_by_method": {

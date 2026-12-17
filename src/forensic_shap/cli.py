@@ -6,6 +6,7 @@ Each step adds its section to one results file, which the website and slides rea
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -74,9 +75,12 @@ def real_drivers_step(args: argparse.Namespace) -> None:
         years = {}
         for year in (TEST_YEAR, EXTRA_YEAR):
             drivers = cohort[cohort["year"] == year].reset_index(drop=True)
+            started = time.perf_counter()
             credit, ours = real_drivers.explain_year(model, training, drivers)
+            seconds = time.perf_counter() - started
             years[str(year)] = {
                 "accuracy": measure(model, drivers, label),
+                "seconds_to_explain": seconds,
                 "substances": real_drivers.compare(drivers, credit),
                 "combinations": real_drivers.combinations_table(drivers, credit),
                 "strongest_substance_changes": real_drivers.strongest_substance_changes(
@@ -92,6 +96,7 @@ def real_drivers_step(args: argparse.Namespace) -> None:
                 save_section(args.out, "examples", examples)
             print(f"  {label} {year}: {years[str(year)]['accuracy']['auc']}", flush=True)
         sections[label] = {
+            "drinking_among_alike": real_drivers.drinking_among_alike(training),
             "trees": model.params["trees"],
             "leaves": model.params["num_leaves"],
             "training_drivers": len(training),

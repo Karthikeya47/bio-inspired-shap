@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Classical and bio-inspired SHAP explanations of predicted driving errors in fatal crashes"
 requires-python = ">=3.12"
 dependencies = [
+    "joblib>=1.6.0",
     "lightgbm>=4.6",
     "numpy>=2.1",
     "pandas>=2.2",
