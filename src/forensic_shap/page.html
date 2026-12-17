@@ -233,14 +233,14 @@ if (known) {
   const closeTies = known.some(s => s.winner === "tie" && s.bio_inspired_minus_classical.low > 0);
   add("test", "Known-answer test", `<h2>First, invented drivers where the right answer is known</h2>
     <p>Nobody knows the true contribution of a drug in a real crash. So we wrote the rules ourselves, invented drivers who follow them, and checked which method recovers the rule. We wrote down what we expected before running anything.</p>
-    <div class="card scroll"><table><thead><tr><th style="width:37%">Situation</th><th style="width:13%">We expected</th><th>Average error, smaller is better</th><th style="width:17%">What happened</th><th style="width:10%">As expected?</th></tr></thead><tbody>
+    <div class="card scroll"><table><thead><tr><th style="width:41%">Situation</th><th style="width:12%">We expected</th><th>Average error, smaller is better</th><th style="width:16%">What happened</th><th style="width:10%">As expected?</th></tr></thead><tbody>
     ${known.map(s => `<tr><td><strong>${s.title}</strong><br><span class="small muted">Right answer: ${lower(s.correct)}</span></td>
       <td>${WINNER[predicted(s.expected)]}</td>
       <td><div class="plot">${intervalPair(s1, s.title + ", error", s.error.classical, s.error.bio_inspired, 3)}</div></td>
       <td><strong>${WINNER[s.winner]}</strong>${s.winner === "tie" ? "" : `<br><span class="small muted">${ratio(s.error.classical.estimate, s.error.bio_inspired.estimate)}</span>`}</td>
       <td class="tick">${predicted(s.expected) === s.winner ? "✓ Yes" : "✗ No"}</td></tr>`).join("")}
     <tr><td colspan="2">${LEGEND}</td><td>${tickLabels(s1)}</td><td colspan="2"></td></tr></tbody></table></div>
-    <div class="cols two"><p><strong>Ours won ${wins("bio_inspired")}, standard SHAP won ${wins("classical")}, and ${wins("tie")} were ties. ${held} of ${known.length} expectations held.</strong> Ours is the better choice when a model may have odd opinions about combinations that never happen. It is the worse choice when a harmless drug usually travels with a harmful one.</p>
+    <div class="cols wide-left"><p style="max-width:none"><strong>Ours won ${wins("bio_inspired")}, standard SHAP won ${wins("classical")}, and ${wins("tie")} were ties. ${held} of ${known.length} expectations held.</strong> Ours is the better choice when a model may have odd opinions about combinations that never happen. It is the worse choice when a harmless drug usually travels with a harmful one.</p>
     <p class="small muted">${known[0].datasets} invented datasets per situation, with 95% confidence intervals. A gap counts as a win only if it is statistically significant and at least 0.02 wide.${closeTies ? " In the ties, standard SHAP was still slightly but consistently closer." : ""}</p></div>`);
 }
 
@@ -253,7 +253,7 @@ if (main) {
     <div class="card stack"><h3>What this shows</h3><div id="real-text" class="stack"></div></div></div>${basis}`);
 
   const pairs = y23.combinations.slice(0, 5), top = pairs[0], thc = y23.cannabis_by_thc, change = y23.strongest_substance_changes;
-  add("mixtures", "Drugs together", `<h2>${NAME[top.pair[0]]} and ${top.pair[1]} turn up together ${dec(top.times_chance, 1)} times as often as chance</h2>
+  add("mixtures", "Drugs together", `<h2>${NAME[top.pair[0]]} and ${top.pair[1]} turn up together ${dec(top.times_chance, 1)} times as often as chance in 2023</h2>
     <div class="cols wide-left"><div class="card scroll"><table><thead><tr><th>Found together</th><th class="n">Drivers</th><th class="n">Times chance</th><th>Substance</th><th class="n">Standard</th><th class="n">Bio-inspired</th></tr></thead><tbody>
     ${pairs.map(p => p.pair.map((n, i) => `<tr>${i ? "" : `<td rowspan="2"><strong>${NAME[p.pair[0]]} and ${p.pair[1]}</strong></td><td rowspan="2" class="n">${int(p[n].drivers)}</td><td rowspan="2" class="n">${dec(p.times_chance, 1)}</td>`}<td>${NAME[n]}</td><td class="n">${range(p[n].classical)}</td><td class="n">${range(p[n].bio_inspired)}</td></tr>`).join("")).join("")}</tbody></table></div>
     <div class="stack"><div class="card stack"><h3>Does the leading substance change?</h3><p>Among ${int(change.drivers)} drivers with two or more substances, the two methods named a different leading substance for <strong>${pct(change.share.estimate, 1)}</strong> (${pct(change.share.low, 1)} to ${pct(change.share.high, 1)}).</p></div>
@@ -292,17 +292,23 @@ $("nav").innerHTML = sections.map(s => `<a href="#${s.id}">${s.name}</a>`).join(
 function numbers(rows) {
   return `<details><summary>Show the numbers</summary><table class="small"><thead><tr><th></th><th class="n">Standard</th><th class="n">Bio-inspired</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join("")}</tbody></table></details>`;
 }
+// Which of our changes moved alcohol? Compare each change on its own with standard SHAP.
+const size = y23?.checks.mean_size_by_method;
+const moved = m => { const share = size[m].alcohol / size.classical.alcohol - 1; return `${share < 0 ? "lowered" : "raised"} alcohol's average size by ${pct(Math.abs(share))}`; };
+const why = size ? `<p>We switched on one change at a time to see why. Real neighbours alone ${moved("realistic")}. Causal ordering alone ${moved("causal_order")}. People who resemble a drinking driver often drink too, so there is less difference left to credit.</p>` : "";
 function drawReal() {
   const t = R.real_drivers[$("#label").value].years[$("#year").value].substances[$("#crash").value];
   const shown = SUBSTANCES.filter(n => t[n].drivers > 1), s = scale(shown.flatMap(n => [t[n].classical, t[n].bio_inspired].flatMap(v => [v.low, v.high])));
   $("#real-chart").innerHTML = shown.map(n => `<div class="row"><span>${NAME[n]}<small>${int(t[n].drivers)} drivers</small></span><div class="plot">${intervalPair(s, NAME[n], t[n].classical, t[n].bio_inspired)}</div></div>`).join("") + axis(s);
-  const gap = n => Math.abs(t[n].difference.estimate), widest = shown.reduce((a, b) => gap(b) > gap(a) ? b : a), large = shown.filter(n => gap(n) >= .1);
+  const gap = n => Math.abs(t[n].difference.estimate), widest = shown.reduce((a, b) => gap(b) > gap(a) ? b : a);
+  const others = Math.max(...shown.filter(n => n !== widest).map(gap)), change = t[widest].difference.estimate / t[widest].classical.estimate;
   const lead = m => shown.reduce((a, b) => t[b][m].estimate > t[a][m].estimate ? b : a);
   $("#real-title").textContent = lead("classical") === lead("bio_inspired") ? `Both methods say ${lead("classical")} contributed most to the prediction`
     : `The methods disagree on what contributed most: ${lead("classical")} or ${lead("bio_inspired")}`;
-  $("#real-text").innerHTML = `<p>The biggest gap is for <strong>${widest}</strong>: ${dec(t[widest].classical.estimate)} with standard SHAP and ${dec(t[widest].bio_inspired.estimate)} with ours.</p>
-    <p>${large.length ? `On average the methods differ by 0.1 or more for ${list(large)}.` : "No average differs by as much as 0.1, so on real drivers the two methods mostly agree."}</p>
-    <p>Single drivers can differ more. The methods were over 0.1 apart for ${list(shown.map(n => `${pct(t[n].visibly_different.estimate)} of drivers with ${n}`))}.</p>
+  $("#real-text").innerHTML = `<p><strong>${NAME[widest]} gets ${pct(Math.abs(change))} ${change < 0 ? "less" : "more"} credit with ours:</strong> ${dec(t[widest].bio_inspired.estimate)} instead of ${dec(t[widest].classical.estimate)}.</p>
+    <p>For the other substances, the two averages are within ${dec(others)} of each other.</p>
+    <p>Single drivers differ more. The methods were over 0.1 apart for ${list(shown.map(n => `${pct(t[n].visibly_different.estimate)} of drivers with ${n}`))}.</p>
+    ${why}
     ${numbers(shown.map(n => [NAME[n], range(t[n].classical), range(t[n].bio_inspired)]))}`;
 }
 if (main) {
@@ -326,6 +332,7 @@ function stepDriver(by) {
   drawDriver();
 }
 if (R.examples) {
+  $("#pick").value = Math.max(0, R.examples.findIndex(e => e.title === "Opioids and sedatives"));
   $("#pick").addEventListener("change", drawDriver);
   $("#prev").onclick = () => stepDriver(-1);
   $("#next").onclick = () => stepDriver(1);
