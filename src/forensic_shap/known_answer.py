@@ -131,7 +131,7 @@ SCENARIOS = [
         name="shared_cause",
         title="Age and time of day drive both substance use and errors",
         correct="The harmless substance (cannabis) gets no credit",
-        expected="Causal ordering repairs the leak that realistic sampling causes; classical also does well",
+        expected="Causal ordering repairs the leak from realistic sampling; classical does well",
         rule=_shared_cause,
         score=_credit_to("cannabis"),
         who=lambda x: col(x, "cannabis") == 1,

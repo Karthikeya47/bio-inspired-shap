@@ -104,7 +104,7 @@ def explain(
             credit += weights[:, coalition][None, :, None] * value[:, None, :]
         return credit
 
-    blocks = np.array_split(drivers, max(1, len(drivers) // 64))
+    blocks = np.array_split(drivers, max(1, len(drivers) // 8))
     with ThreadPoolExecutor() as pool:
         by_stage = np.concatenate(list(pool.map(explain_block, blocks)))
     return Explanation(baseline=float(baseline.sum()), by_stage=by_stage)
@@ -112,12 +112,14 @@ def explain(
 
 def tree_shap(booster: lgb.Booster, drivers: np.ndarray, reference: np.ndarray) -> np.ndarray:
     """Classical SHAP from the standard library: the same values as Method.CLASSICAL, but fast."""
-    explainer = shap.TreeExplainer(booster, reference, feature_perturbation="interventional")
+    # Without an explicit limit the library silently keeps only 100 reference people.
+    everyone = shap.maskers.Independent(reference, max_samples=len(reference))
+    explainer = shap.TreeExplainer(booster, everyone, feature_perturbation="interventional")
     return np.asarray(explainer.shap_values(drivers))
 
 
 def tree_shap_by_path(booster: lgb.Booster, drivers: np.ndarray) -> np.ndarray:
-    """The library's default shortcut, which fills in unknown features from the trees' own counts."""
+    """The library's default shortcut, filling unknown features from the trees' own counts."""
     return np.asarray(booster.predict(drivers, pred_contrib=True))[:, :-1]
 
 

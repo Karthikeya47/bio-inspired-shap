@@ -9,9 +9,8 @@ from itertools import permutations, product
 import lightgbm as lgb
 import numpy as np
 import pytest
-import shap
 
-from forensic_shap.explain import Exact, Method, Number, Setting, explain
+from forensic_shap.explain import Exact, Method, Number, Setting, explain, tree_shap
 from forensic_shap.model import ErrorModel
 
 # Two background factors, then two substances.
@@ -116,19 +115,11 @@ def test_classical_matches_the_shap_library_on_a_real_tree_model():
     x = people(800, seed=5)
     y = np.random.default_rng(5).random(800) < 1 / (1 + np.exp(-two_stage_model(x).sum(axis=1)))
     booster = lgb.train({"objective": "binary", "verbose": -1}, lgb.Dataset(x, y), 20)
-    reference, drivers = x[:100], x[100:120]
-
-    ours = explain(
-        lambda rows: np.asarray(booster.predict(rows, raw_score=True))[:, None],
-        drivers,
-        reference,
-        Method.CLASSICAL,
-        SETTING,
+    reference, drivers = x[:300], x[300:320]
+    ours = explain(ErrorModel(booster, {}), drivers, reference, Method.CLASSICAL, SETTING)
+    np.testing.assert_allclose(
+        ours.contributions, tree_shap(booster, drivers, reference), atol=1e-6
     )
-    library = shap.TreeExplainer(
-        booster, reference, feature_perturbation="interventional"
-    ).shap_values(drivers)
-    np.testing.assert_allclose(ours.contributions, library, atol=1e-6)
 
 
 def test_a_missing_value_is_explained_like_any_other():
