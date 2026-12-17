@@ -42,24 +42,52 @@ STAGES = 3
 
 
 class ErrorModel:
-    """A fitted model of recorded driving errors, split into early, middle and late trees."""
+    """A fitted model of recorded driving errors, split into early, middle and late trees.
+
+    Explaining asks it millions of near-identical questions. Trees only see which side of each
+    threshold a value falls on, so every distinct combination is computed once and remembered.
+    """
 
     def __init__(self, booster: lgb.Booster, params: dict):
         self.booster = booster
         self.params = params
+        self.cuts = np.linspace(0, booster.num_trees(), STAGES + 1).round().astype(int)
         # LightGBM stores the requested tree range on the booster, so threads must take turns.
         self.turn = Lock()
-        self.cuts = np.linspace(0, booster.num_trees(), STAGES + 1).round().astype(int)
+        splits = booster.trees_to_dataframe().dropna(subset=["split_feature"])
+        self.thresholds = [
+            np.unique(splits.loc[splits["split_feature"] == name, "threshold"].astype(float))
+            for name in booster.feature_name()
+        ]
+        # One cell between each pair of thresholds, and one for a missing value.
+        self.shape = tuple(len(t) + 2 for t in self.thresholds)
+        cells = int(np.prod(self.shape, dtype=np.int64))
+        self.known = np.zeros(cells, dtype=bool)
+        self.answers = np.empty((cells, STAGES))
 
     def __call__(self, rows: np.ndarray) -> np.ndarray:
         """Log-odds added by each boosting stage."""
+        cell = np.zeros(len(rows), dtype=np.int64)
+        for column, thresholds in enumerate(self.thresholds):
+            value = rows[:, column]
+            position = np.searchsorted(thresholds, value, side="left")
+            position[np.isnan(value)] = len(thresholds) + 1
+            cell = cell * self.shape[column] + position
         with self.turn:
-            stages = [
-                self.booster.predict(
-                    rows, raw_score=True, start_iteration=int(a), num_iteration=int(b - a)
-                )
-                for a, b in zip(self.cuts[:-1], self.cuts[1:], strict=True)
-            ]
+            new = np.flatnonzero(~self.known[cell])
+            if len(new):
+                wanted, first = np.unique(cell[new], return_index=True)
+                self.answers[wanted] = self._ask_trees(rows[new[first]])
+                self.known[wanted] = True
+        return self.answers[cell]
+
+    def _ask_trees(self, rows: np.ndarray) -> np.ndarray:
+        stages = [
+            self.booster.predict(
+                rows, raw_score=True, start_iteration=int(a), num_iteration=int(b - a)
+            )
+            for a, b in zip(self.cuts[:-1], self.cuts[1:], strict=True)
+        ]
         return np.column_stack([np.asarray(stage) for stage in stages])
 
     def log_odds(self, rows: np.ndarray) -> np.ndarray:
@@ -84,28 +112,27 @@ def crash_ids(cohort: pd.DataFrame) -> np.ndarray:
     return (cohort["year"] * 10_000_000 + cohort["case"]).to_numpy()
 
 
-def train(cohort: pd.DataFrame, label: str, params: dict | None = None) -> ErrorModel:
+def train(x: np.ndarray, y: np.ndarray, crashes: np.ndarray, grid: dict = GRID) -> ErrorModel:
     """Fit on the given drivers. Settings are chosen with folds that keep each crash whole."""
-    x, y = encode(cohort), cohort[label].to_numpy()
-    if params is None:
-        folds = list(GroupKFold(5).split(x, y, crash_ids(cohort)))
-        tried = []
-        for values in product(*GRID.values()):
-            choice = FIXED | dict(zip(GRID, values, strict=True))
-            history = lgb.cv(
-                choice,
-                lgb.Dataset(x, y, free_raw_data=False),
-                MAX_TREES,
-                folds=folds,
-                callbacks=[lgb.early_stopping(50, verbose=False)],
-            )
-            losses = history["valid binary_logloss-mean"]
-            tried.append((min(losses), len(losses), choice))
-        _, trees, choice = min(tried, key=lambda t: t[0])
-        params = choice | {"num_trees": trees}
-    trees = params["num_trees"]
-    settings = {k: v for k, v in params.items() if k != "num_trees"}
-    return ErrorModel(lgb.train(settings, lgb.Dataset(x, y), trees), params)
+    folds = list(GroupKFold(5).split(x, y, crashes))
+    tried: list[tuple[float, int, dict]] = []
+    for values in product(*grid.values()):
+        settings = FIXED | dict(zip(grid, values, strict=True))
+        history = lgb.cv(
+            settings,
+            lgb.Dataset(x, y, free_raw_data=False),
+            MAX_TREES,
+            folds=folds,
+            callbacks=[lgb.early_stopping(50, verbose=False)],
+        )
+        losses = np.asarray(history["valid binary_logloss-mean"])
+        tried.append((float(losses.min()), len(losses), settings))
+    _, trees, settings = min(tried, key=lambda t: t[0])
+    return ErrorModel(lgb.train(settings, lgb.Dataset(x, y), trees), settings | {"trees": trees})
+
+
+def _auc(y: np.ndarray, p: np.ndarray) -> float:
+    return float(np.asarray(roc_auc_score(y, p)))
 
 
 def measure(model: ErrorModel, cohort: pd.DataFrame, label: str) -> dict:
@@ -115,9 +142,9 @@ def measure(model: ErrorModel, cohort: pd.DataFrame, label: str) -> dict:
     bins = np.clip((p * 10).astype(int), 0, 9)
     return {
         "drivers": len(cohort),
-        "error_rate": crash_bootstrap(lambda i: y[i].mean(), crashes),
-        "auc": crash_bootstrap(lambda i: roc_auc_score(y[i], p[i]), crashes),
-        "log_loss": crash_bootstrap(lambda i: log_loss(y[i], p[i], labels=[0, 1]), crashes),
+        "error_rate": crash_bootstrap(lambda i: float(y[i].mean()), crashes),
+        "auc": crash_bootstrap(lambda i: _auc(y[i], p[i]), crashes),
+        "log_loss": crash_bootstrap(lambda i: float(log_loss(y[i], p[i], labels=[0, 1])), crashes),
         "log_loss_without_model": log_loss(y, np.full(len(y), y.mean()), labels=[0, 1]),
         "calibration": [
             {

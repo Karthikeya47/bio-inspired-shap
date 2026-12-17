@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from enum import Enum
 from math import factorial
 
+import lightgbm as lgb
 import numpy as np
+import shap
 
 # Rows in, one column of log-odds per boosting stage out. Columns sum to the prediction.
 StagedModel = Callable[[np.ndarray], np.ndarray]
@@ -106,6 +108,17 @@ def explain(
     with ThreadPoolExecutor() as pool:
         by_stage = np.concatenate(list(pool.map(explain_block, blocks)))
     return Explanation(baseline=float(baseline.sum()), by_stage=by_stage)
+
+
+def tree_shap(booster: lgb.Booster, drivers: np.ndarray, reference: np.ndarray) -> np.ndarray:
+    """Classical SHAP from the standard library: the same values as Method.CLASSICAL, but fast."""
+    explainer = shap.TreeExplainer(booster, reference, feature_perturbation="interventional")
+    return np.asarray(explainer.shap_values(drivers))
+
+
+def tree_shap_by_path(booster: lgb.Booster, drivers: np.ndarray) -> np.ndarray:
+    """The library's default shortcut, which fills in unknown features from the trees' own counts."""
+    return np.asarray(booster.predict(drivers, pred_contrib=True))[:, :-1]
 
 
 def _expected_output(

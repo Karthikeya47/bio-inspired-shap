@@ -157,3 +157,17 @@ def test_a_staged_tree_model_gives_the_same_explanation_every_time():
     np.testing.assert_array_equal(first.by_stage, second.by_stage)
     total = first.baseline + first.contributions.sum(axis=1)
     np.testing.assert_allclose(total, model.log_odds(drivers), atol=1e-9)
+
+
+def test_remembered_answers_equal_the_tree_library():
+    x = people(3000, seed=9)
+    x[:, 1] = np.random.default_rng(9).uniform(16, 90, 3000)
+    x[::50, 1] = np.nan
+    y = np.random.default_rng(9).random(3000) < 1 / (1 + np.exp(-0.03 * (np.nan_to_num(x[:, 1]))))
+    booster = lgb.train({"objective": "binary", "verbose": -1}, lgb.Dataset(x, y), 60)
+    model = ErrorModel(booster, {})
+    unseen = people(3000, seed=10)
+    unseen[:, 1] = np.random.default_rng(10).uniform(10, 100, 3000)
+    unseen[::40, 1] = np.nan
+    for rows in (x, unseen, x):  # the third pass is answered from memory
+        np.testing.assert_allclose(model(rows).sum(axis=1), model.log_odds(rows), atol=1e-9)
