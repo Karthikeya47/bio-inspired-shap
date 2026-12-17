@@ -43,7 +43,7 @@ Source: `https://static.nhtsa.gov/nhtsa/downloads/FARS/<year>/National/FARS<year
 
 **Joins.** `person.csv` (drivers are `PER_TYP == 1`) joins `drugs.csv` on `ST_CASE, VEH_NO, PER_NO`, and joins `driverrf.csv`, `violatn.csv` and `vehicle.csv` on `ST_CASE, VEH_NO`. `ST_CASE` is unique only within a year, so add the year to every key. `drugs.csv` has one row per finding, so one driver can have many.
 
-**Untested is missing, never negative.** Only `DRUGRESNAME == "Tested, No Drugs Found/Negative"` is a negative. "Test Not Given", "Not Reported" and the "Unknown" values are missing. The same applies to `ALC_RES` 995 to 999; other values are BAC times 1000.
+**Untested is missing, never negative.** Only `DRUGRESNAME == "Tested, No Drugs Found/Negative"` is a negative. "Test Not Given", "Not Reported", "Reported as Unknown if Tested for Drugs" and "Tested for Drugs, Results Unknown" are missing. "Tested for Drugs, Drugs Found, Type Unknown/Positive" is a positive of unknown type. In `ALC_RES`, 995, 996, 997 and 999 are missing, 998 is positive with no value, and the rest are BAC times 1000.
 
 **Presence, not dose.** Drug results carry no concentration. BAC is the only dose we have.
 
@@ -58,12 +58,12 @@ The culpability label comes only from driving errors, such as failure to yield, 
 
 | Source | Excluded |
 |---|---|
-| `VIOLATION` | 11 to 19 (impairment, alcohol and drug offences, refused test); 1 and 9 (homicide and "resulting in death", charges that can rest on intoxication) |
+| `VIOLATION` | 11 to 19 (impairment, alcohol and drug offences, refused test); 1 and 9 (homicide and "resulting in death", charges that can rest on intoxication); 7 and 8 (hit-and-run and failure to give aid, which happen after the crash) |
 | `DRIVERRF` | 4 (drugs or medication), 60 (test refused) |
 | `DRIMPAIR` | The whole field |
 | `DRINKING`, `DRUGS`, `DR_DRINK` | Reported involvement; the measured test results are the features |
 
-Many `DRIVERRF` codes are circumstances, not errors: 77 and 79 to 87 cover wind, road surface, tire blowout, animals and other road users. A test must assert that no excluded code reaches the label or the feature table.
+Build the label from an explicit allow-list of driving-error codes kept in one module. Every code off the list is not an error: both fields also hold weather, road surface, animals, police and EMS personnel, licence status and insurance. The allow-list is still to be decided, in `/mattpocock-skills:grill-with-docs`. A test must assert that no excluded code reaches the label or the feature table.
 
 **Split by crash.** Drivers in the same crash are not independent, so group splits on year + `ST_CASE`.
 
